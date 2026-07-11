@@ -322,69 +322,8 @@
             <span id="apiKeyBadge" class="hidden text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 ml-1">
                 <i class="fas fa-key mr-1"></i>Key Loaded
             </span>
-            <span id="searchUsageBadge" class="hidden text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400 border border-sky-500/30 ml-1" title="Estimated cost of web searches this session (at $0.01 per call)">
-                <i class="fas fa-globe mr-1"></i>Web: <span id="searchUsageCount">0</span> · <span id="searchUsageCost">$0.00</span>
-            </span>
         </div>
         <div class="flex items-center space-x-2">
-            <!-- Web Search Mode selector -->
-            <div class="relative" id="searchModeWrap">
-                <button id="searchModeBtn" class="text-gray-400 hover:text-white transition-colors text-sm flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-[#2d2f34]" title="Web search mode — controls when the chatbot searches the web (paid feature)">
-                    <i class="fas fa-globe"></i> <span id="searchModeLabel">Search: Auto</span> <i class="fas fa-chevron-down text-[10px] opacity-70"></i>
-                </button>
-                <div id="searchModeMenu" class="hidden absolute right-0 mt-2 w-64 bg-[#1e1f20] border border-[#3c3d42] rounded-xl shadow-2xl p-1 z-50">
-                    <button type="button" class="search-mode-opt w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-[#2d2f34] flex items-start gap-2" data-mode="off">
-                        <i class="fas fa-ban text-gray-500 mt-0.5"></i>
-                        <div><div class="font-semibold text-gray-200">Off</div><div class="text-[10px] text-gray-500">Never search the web. $0 search cost.</div></div>
-                    </button>
-                    <button type="button" class="search-mode-opt w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-[#2d2f34] flex items-start gap-2" data-mode="auto">
-                        <i class="fas fa-magic text-emerald-400 mt-0.5"></i>
-                        <div><div class="font-semibold text-gray-200">Auto (recommended)</div><div class="text-[10px] text-gray-500">Search only when the question needs fresh info. Cheapest.</div></div>
-                    </button>
-                    <button type="button" class="search-mode-opt w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-[#2d2f34] flex items-start gap-2" data-mode="always">
-                        <i class="fas fa-globe-americas text-sky-400 mt-0.5"></i>
-                        <div><div class="font-semibold text-gray-200">Always On</div><div class="text-[10px] text-gray-500">Search every reply. Highest cost (~$0.01/call).</div></div>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Model selector -->
-            <div class="relative" id="modelSelectWrap">
-                <button id="modelSelectBtn" class="text-gray-400 hover:text-white transition-colors text-sm flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-[#2d2f34]" title="Pick the underlying model">
-                    <i class="fas fa-microchip"></i> <span id="modelSelectLabel">qwen3.5-plus</span> <i class="fas fa-chevron-down text-[10px] opacity-70"></i>
-                </button>
-                <div id="modelSelectMenu" class="hidden absolute right-0 mt-2 w-80 bg-[#1e1f20] border border-[#3c3d42] rounded-xl shadow-2xl p-1 z-50">
-                    <button type="button" class="model-opt w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-[#2d2f34] flex items-start gap-2" data-model="qwen3.5-plus">
-                        <i class="fas fa-bolt text-emerald-400 mt-0.5"></i>
-                        <div><div class="font-semibold text-gray-200">qwen3.5-plus <span class="text-[9px] text-emerald-400 ml-1">web search ✓</span></div><div class="text-[10px] text-gray-500">Balanced. Responses API + web_search. Default.</div></div>
-                    </button>
-                    <button type="button" class="model-opt w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-[#2d2f34] flex items-start gap-2" data-model="qwen3.5-flash">
-                        <i class="fas fa-bolt text-yellow-400 mt-0.5"></i>
-                        <div><div class="font-semibold text-gray-200">qwen3.5-flash <span class="text-[9px] text-emerald-400 ml-1">web search ✓</span></div><div class="text-[10px] text-gray-500">Fastest. Responses API + web_search.</div></div>
-                    </button>
-                    <button type="button" class="model-opt w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-[#2d2f34] flex items-start gap-2" data-model="qwen3.6-plus">
-                        <i class="fas fa-rocket text-blue-400 mt-0.5"></i>
-                        <div><div class="font-semibold text-gray-200">qwen3.6-plus <span class="text-[9px] text-emerald-400 ml-1">web search ✓</span></div><div class="text-[10px] text-gray-500">Newer. Responses API + web_search.</div></div>
-                    </button>
-                    <button type="button" class="model-opt w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-[#2d2f34] flex items-start gap-2" data-model="qwen3.7-plus">
-                        <i class="fas fa-crown text-purple-400 mt-0.5"></i>
-                        <div><div class="font-semibold text-gray-200">qwen3.7-plus <span class="text-[9px] text-emerald-400 ml-1">web search ✓</span></div><div class="text-[10px] text-gray-500">Strongest Qwen3.7. Responses API only.</div></div>
-                    </button>
-                    <button type="button" class="model-opt w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-[#2d2f34] flex items-start gap-2" data-model="qwen3.7-max">
-                        <i class="fas fa-crown text-amber-400 mt-0.5"></i>
-                        <div><div class="font-semibold text-gray-200">qwen3.7-max <span class="text-[9px] text-emerald-400 ml-1">web search ✓</span></div><div class="text-[10px] text-gray-500">Maximum reasoning. Responses API only.</div></div>
-                    </button>
-                    <button type="button" class="model-opt w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-[#2d2f34] flex items-start gap-2" data-model="qwen-plus">
-                        <i class="fas fa-bolt text-emerald-400 mt-0.5"></i>
-                        <div><div class="font-semibold text-gray-200">qwen-plus <span class="text-[9px] text-amber-400 ml-1">web search (limited)</span></div><div class="text-[10px] text-gray-500">Legacy. Chat Completions + enable_search.</div></div>
-                    </button>
-                    <button type="button" class="model-opt w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-[#2d2f34] flex items-start gap-2" data-model="qwen-vl-plus">
-                        <i class="fas fa-image text-pink-400 mt-0.5"></i>
-                        <div><div class="font-semibold text-gray-200">qwen-vl-plus <span class="text-[9px] text-gray-500 ml-1">no web search</span></div><div class="text-[10px] text-gray-500">Vision model. Auto-used when an image is attached.</div></div>
-                    </button>
-                </div>
-            </div>
-
             <button id="openKeyModalBtn" class="text-gray-400 hover:text-white transition-colors text-sm flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-[#2d2f34]" title="Manage API Key">
                 <i class="fas fa-cog"></i> <span>API Key</span>
             </button>
@@ -651,21 +590,6 @@
 
     <script>
         const API_ENDPOINT = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions";
-        // The OpenAI-compatible Chat Completions endpoint accepts
-        // `enable_search: true`, but the Aliyun docs are explicit:
-        //   "The OpenAI compatible Chat Completions endpoint does not
-        //    return search sources." — the model runs the search but
-        // never sees the results in its context, so it answers with
-        // "I don't have real-time data access" and the JS gets no
-        // citations to render.
-        //
-        // Fix: when a web search is needed, call the Responses API
-        // instead. The Responses API actually injects the search
-        // results into the model's context AND returns
-        // `output[*].content[*].annotations` with citations the UI
-        // can render. Same API key, same model list, just a
-        // different endpoint + a `web_search` tool in the tools array.
-        const RESPONSES_ENDPOINT = "https://dashscope.aliyuncs.com/compatible-mode/v1/responses";
         const IMAGE_GEN_ENDPOINT = "https://dashscope.aliyuncs.com/api/v1/services/aigc/text2image/image-synthesis";
         const IMAGE_GEN_TASK_QUERY = "https://dashscope.aliyuncs.com/api/v1/tasks/";
         // Public CORS proxy used as a transparent fallback for browser-originated
@@ -676,38 +600,8 @@
         const CORS_PROXY = "https://corsproxy.io/?";
         const IMAGE_GEN_MODEL = "wanx2.1-t2i-turbo";
         const MAX_HISTORY_MESSAGES = 12;
-        // Web-search-capable models for the OpenAI-compatible Chat Completions API.
-        // qwen-vl-plus is the vision model and does NOT support enable_search;
-        // it's only auto-selected when an image is attached.
-        // We now default to a Responses-API-capable model (qwen3.5-plus) so
-        // the user can actually use the web search they just paid for.
-        // Older `qwen-plus` is kept as a valid choice in the dropdown.
-        const QWEN_MODEL_DEFAULT = "qwen3.5-plus";
-        const QWEN_VISION_MODEL = "qwen-vl-plus";
-        // Models that work with the Responses API + web_search tool.
-        // Per https://help.aliyun.com/document_detail/3016539.html the
-        // Responses API supports the same web-search-capable models that
-        // the Chat Completions API supports (qwen3.5-plus / qwen3.5-flash
-        // / qwen3.6-plus / qwen3.6-flash / qwen3.7-plus / qwen3.7-max /
-        // qwen3-max / qwen-plus / qwen-flash). The vision model is
-        // intentionally excluded — the Responses API does support multimodal
-        // inputs but the current vision model (qwen-vl-plus) is not in the
-        // documented Responses-API supported-models list, so we keep image
-        // turns on Chat Completions.
-        const RESPONSES_CAPABLE_MODELS = new Set([
-            "qwen3.5-plus", "qwen3.5-flash",
-            "qwen3.6-plus", "qwen3.6-flash",
-            "qwen3.7-plus", "qwen3.7-max", "qwen3.7-max-preview",
-            "qwen3-max", "qwen3-max-2026-01-23",
-            "qwen-plus", "qwen-flash",
-            "qwen-max"
-        ]);
-        // Aliyun DashScope charges $10 per 1,000 search calls for the `agent`
-        // strategy (default). Track this so the user can see the running cost.
-        const SEARCH_COST_PER_CALL_USD = 0.01; // $10 / 1000
+        const QWEN_MODEL = "qwen-vl-plus";
         const API_KEY_STORAGE_KEY = "tahar_dashscope_api_key";
-        const MODEL_STORAGE_KEY = "tahar_dashscope_model";
-        const SEARCH_MODE_STORAGE_KEY = "tahar_search_mode"; // "off" | "auto" | "always"
 
         // === KEY VAULT ===========================================
         function getApiKey() {
@@ -741,26 +635,6 @@
         let pyDownloadCounter = 0;
         let activeCameraFacing = "environment"; // user | environment  (default: REAR camera)
         let isMobileLike = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-
-        // === WEB SEARCH STATE ===========================================
-        // The user explicitly asked to keep search cost low: only fire it when
-        // the question actually needs fresh information. We expose three modes:
-        //   - "off"    : never search. $0 cost.
-        //   - "auto"   : run a cheap classifier + keyword heuristic. Default.
-        //   - "always" : search every reply. (Useful for research sessions.)
-        // Per-session counters reset when the user clicks "New Chat" or
-        // "Wipe All Sessions" and are displayed in the header so the user
-        // always knows the running bill.
-        let searchMode = "auto";          // "off" | "auto" | "always"
-        let currentModel = QWEN_MODEL_DEFAULT; // can be overridden by the user
-        let sessionSearchCalls = 0;        // how many search calls fired this session
-        let lastClassifierDecision = null; // {needs, reason, ts} - cache to avoid re-classifying every turn
-        const CLASSIFIER_CACHE_MS = 30_000; // remember the last decision for 30s
-        // A tiny budget guard: if the user racked up too many searches in one
-        // session, auto-flip Auto mode to Off so they don't get an unexpected
-        // bill. Threshold is generous — 50 calls == $0.50 — and resets on
-        // "Wipe All Sessions" or manual toggle.
-        const AUTO_BUDGET_CAP = 50;
 
         // UI DOM Access Registry
         const DOM = {
@@ -1102,11 +976,6 @@
             DOM.container.appendChild(DOM.welcome);
             DOM.welcome.classList.remove('hidden');
             renderSidebarSessions();
-            // Reset the per-session search counter so the user starts at $0
-            // every new chat. They can still see the cumulative cost in the
-            // header badge.
-            sessionSearchCalls = 0;
-            updateSearchUsageBadge();
         }
 
         DOM.sidebarToggle.addEventListener('click', () => {
@@ -1433,102 +1302,6 @@
         });
 
         // ===========================================================
-        // WEB SEARCH MODE DROPDOWN + BUDGET BADGE
-        // ===========================================================
-        const searchModeBtn = document.getElementById('searchModeBtn');
-        const searchModeMenu = document.getElementById('searchModeMenu');
-        const searchModeLabel = document.getElementById('searchModeLabel');
-        const searchUsageBadge = document.getElementById('searchUsageBadge');
-        const searchUsageCount = document.getElementById('searchUsageCount');
-        const searchUsageCost = document.getElementById('searchUsageCost');
-
-        const modelSelectBtn = document.getElementById('modelSelectBtn');
-        const modelSelectMenu = document.getElementById('modelSelectMenu');
-        const modelSelectLabel = document.getElementById('modelSelectLabel');
-
-        function loadSearchMode() {
-            try {
-                const v = localStorage.getItem(SEARCH_MODE_STORAGE_KEY);
-                if (v === 'off' || v === 'auto' || v === 'always') searchMode = v;
-            } catch (e) {}
-        }
-        function saveSearchMode() {
-            try { localStorage.setItem(SEARCH_MODE_STORAGE_KEY, searchMode); } catch (e) {}
-        }
-        function loadModel() {
-            try {
-                const v = localStorage.getItem(MODEL_STORAGE_KEY);
-                if (v) currentModel = v;
-            } catch (e) {}
-        }
-        function saveModel() {
-            try { localStorage.setItem(MODEL_STORAGE_KEY, currentModel); } catch (e) {}
-        }
-        function updateSearchModeLabel() {
-            const map = { off: 'Off', auto: 'Auto', always: 'Always On' };
-            searchModeLabel.textContent = 'Search: ' + (map[searchMode] || 'Auto');
-        }
-        function updateModelLabel() {
-            modelSelectLabel.textContent = currentModel || QWEN_MODEL_DEFAULT;
-        }
-        function updateSearchUsageBadge() {
-            const cost = sessionSearchCalls * SEARCH_COST_PER_CALL_USD;
-            searchUsageCount.textContent = String(sessionSearchCalls);
-            searchUsageCost.textContent = '$' + cost.toFixed(2);
-            // Hide the badge entirely when no searches have been used so the
-            // header stays clean for users who never turn search on.
-            searchUsageBadge.classList.toggle('hidden', sessionSearchCalls === 0);
-        }
-
-        // Toggle dropdown open/close
-        searchModeBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            searchModeMenu.classList.toggle('hidden');
-            modelSelectMenu.classList.add('hidden');
-        });
-        modelSelectBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            modelSelectMenu.classList.toggle('hidden');
-            searchModeMenu.classList.add('hidden');
-        });
-        // Click-outside to close
-        document.addEventListener('click', (e) => {
-            if (!document.getElementById('searchModeWrap').contains(e.target)) searchModeMenu.classList.add('hidden');
-            if (!document.getElementById('modelSelectWrap').contains(e.target)) modelSelectMenu.classList.add('hidden');
-        });
-        // Pick a search mode
-        document.querySelectorAll('.search-mode-opt').forEach(opt => {
-            opt.addEventListener('click', () => {
-                const m = opt.getAttribute('data-mode');
-                if (m === 'off' || m === 'auto' || m === 'always') {
-                    searchMode = m;
-                    saveSearchMode();
-                    updateSearchModeLabel();
-                }
-                searchModeMenu.classList.add('hidden');
-            });
-        });
-        // Pick a model
-        document.querySelectorAll('.model-opt').forEach(opt => {
-            opt.addEventListener('click', () => {
-                const m = opt.getAttribute('data-model');
-                if (m) {
-                    currentModel = m;
-                    saveModel();
-                    updateModelLabel();
-                }
-                modelSelectMenu.classList.add('hidden');
-            });
-        });
-
-        // Initialize UI from storage
-        loadSearchMode();
-        loadModel();
-        updateSearchModeLabel();
-        updateModelLabel();
-        updateSearchUsageBadge();
-
-        // ===========================================================
         // PYTHON / CODE FILE DOWNLOAD HELPERS
         // ===========================================================
 
@@ -1853,297 +1626,11 @@
             return box;
         }
 
-        // Render the inline "Sources" block the user sees below any
-        // assistant reply that used web search. We sanitize each URL
-        // (block javascript:, mailto:, etc.) and open in a new tab.
-        function renderCitationsBlock(searchResults) {
-            if (!Array.isArray(searchResults) || !searchResults.length) return '';
-            const items = searchResults.map((r, i) => {
-                const idx = (r && (r.index != null)) ? r.index : (i + 1);
-                const title = (r && r.title) ? String(r.title) : ('Source ' + idx);
-                let url = (r && r.url) ? String(r.url) : '';
-                // Strip dangerous schemes
-                if (!/^https?:\/\//i.test(url)) url = '';
-                const safeUrl = url.replace(/"/g, '&quot;');
-                const safeTitle = title.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-                if (url) {
-                    return `<li class="truncate"><span class="text-gray-500 mr-1">[${idx}]</span><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:text-sky-300 underline truncate">${safeTitle}</a></li>`;
-                }
-                return `<li class="truncate"><span class="text-gray-500 mr-1">[${idx}]</span><span class="text-gray-300 truncate">${safeTitle}</span></li>`;
-            }).join('');
-            return `<div class="mt-3 pt-3 border-t border-[#2d2f34] text-xs">
-                <div class="text-[10px] uppercase tracking-wider font-semibold text-gray-500 mb-1.5"><i class="fas fa-link mr-1"></i>Sources</div>
-                <ol class="space-y-1 list-none pl-0">${items}</ol>
-            </div>`;
-        }
-
-        // ===========================================================
-        // ALIYUN ERROR MESSAGE TRANSLATOR
-        // ---------------------------------------------------------------
-        // The Aliyun DashScope API returns rich error info inside the
-        // response body when something goes wrong (HTTP 4xx/5xx with
-        // a JSON body of shape { error: { code, message, type, ... } }).
-        // The user was previously seeing a generic "Transmission fault"
-        // which made it hard to tell whether the problem was a billing
-        // issue, a model-not-enabled error, a wrong region, or an
-        // actual network failure. This function turns those opaque
-        // errors into something actionable.
-        // ===========================================================
-        function translateAliyunError(status, statusText, bodyText) {
-            // Try to extract the Aliyun-shaped JSON error.
-            let parsed = null;
-            try { parsed = bodyText ? JSON.parse(bodyText) : null; } catch (e) {}
-            const errObj = parsed && (parsed.error || parsed.message && typeof parsed.message === 'object' ? parsed.message : null);
-            const code = errObj && (errObj.code || errObj.errorCode);
-            const msg = errObj && (errObj.message || errObj.errorMessage) || (parsed && parsed.message && typeof parsed.message === 'string' ? parsed.message : null);
-            const type = errObj && errObj.type;
-
-            // Map common Aliyun error codes to plain-English explanations.
-            // (Source: Aliyun Model Studio error codes documentation.)
-            const codeHints = {
-                'InvalidParameter':          'The request had a parameter the API rejected (model name, region, or tool format).',
-                'InvalidParameter.Model.NotFound': 'The model name is not valid for your account or region. Try qwen-plus or qwen3.5-flash.',
-                'InvalidApiKey':             'The API key is invalid or has been revoked.',
-                'InvalidAccessKeyId':        'The API key format is wrong (should start with sk-).',
-                'AccessDenied':              'Your account is not allowed to call this model. Enable it in the Aliyun console.',
-                'Throttling':                'You hit a rate limit. Wait a few seconds and try again.',
-                'QuotaExceeded':             'You hit a quota limit (free-tier cap or monthly allowance).',
-                'InsufficientBalance':       'Your Aliyun account is out of credit. Recharge in the Aliyun console.',
-                'InsufficientFunds':         'Your Aliyun account is out of credit. Recharge in the Aliyun console.',
-                'BillingForbidden':          'Billing is disabled on this account. Enable auto-billing in the Aliyun console.',
-                'ModelNotFound':             'This model is not enabled on your account. Pick a different one from the header dropdown.',
-                'DataInspectionFailed':      'Aliyun\'s content safety filter blocked the request or response.',
-                'NetworkError':              'The browser could not reach the API (CORS or connectivity).',
-                '404':                       'Endpoint not found. The Responses API may not be enabled for your account — try switching the model to qwen-plus or qwen3.5-flash.',
-                '400':                       'Bad request. The API rejected the request shape.'
-            };
-
-            let hint = '';
-            if (code && codeHints[code]) hint = codeHints[code];
-            else if (status === 401 || status === 403) hint = codeHints.AccessDenied + ' (Or your key is wrong.)';
-            else if (status === 402) hint = codeHints.InsufficientBalance;
-            else if (status === 404) hint = codeHints['404'];
-            else if (status === 429) hint = codeHints.Throttling;
-            else if (status >= 500) hint = 'Aliyun server-side error. Try again in a few seconds.';
-
-            return {
-                status, statusText, code, type, message: msg,
-                hint,
-                // Compact one-line summary for the chat bubble.
-                summary: (hint ? hint + ' ' : '') +
-                         (msg ? '— ' + msg : (statusText ? '(' + status + ' ' + statusText + ')' : ''))
-            };
-        }
-
-        // ===========================================================
-        // WEB SEARCH DECISION (heuristic + cheap LLM confirmation)
-        // ---------------------------------------------------------------
-        // Goal: only bill the user for a web search when the question
-        // genuinely needs fresh information. The strategy is layered so
-        // the common cases are decided in microseconds with zero extra
-        // API calls, and the rare ambiguous case pays for one tiny
-        // classification call (qwen-flash, max_tokens=2) before
-        // committing to a full search call.
-        // ===========================================================
-        function extractUserTextForClassifier(messages) {
-            // Pull the *current* user turn out of the multimodal message
-            // list. We only need plain text for the classifier — image
-            // attachments are noise here.
-            try {
-                const last = messages && messages.length ? messages[messages.length - 1] : null;
-                if (!last || last.role !== 'user') return '';
-                if (typeof last.content === 'string') return last.content;
-                if (Array.isArray(last.content)) {
-                    return last.content
-                        .filter(p => p && p.type === 'text' && typeof p.text === 'string')
-                        .map(p => p.text)
-                        .join('\n');
-                }
-                return '';
-            } catch (e) { return ''; }
-        }
-
-        // Heuristic rules. Each returns either a definitive verdict or null
-        // (meaning "not sure, fall through to the next layer"). The first
-        // layer is intentionally conservative: if the user clearly attached
-        // a PDF or source file, NEVER search — the model already has the
-        // context it needs and the question is about the file.
-        function heuristicNeedsSearch(userText, hasPdf, hasSourceFile) {
-            const t = (userText || '').toLowerCase();
-
-            // HARD NO — the user is asking us to look at something they gave us.
-            // Searching the web would just waste money and confuse the answer.
-            if (hasPdf || hasSourceFile) {
-                // Unless the user *also* asked for a live lookup, like
-                // "compare this doc with today's news". Be conservative.
-                const liveLookupClue = /\b(today|latest|current|now|this week|this month|breaking news|right now|2026|2025)\b/i.test(userText || '');
-                if (!liveLookupClue) return { needs: false, source: 'heuristic', reason: 'file-attached-no-live-clue' };
-            }
-
-            // HARD YES — explicit time/recency signal in the question.
-            const strongTimeRegex = /\b(today|tonight|tomorrow|yesterday|this week|this month|this year|right now|currently|at the moment|just now|breaking|latest|most recent|recent|newest|updated|live)\b/i;
-            if (strongTimeRegex.test(userText || '')) {
-                return { needs: true, source: 'heuristic', reason: 'time-keyword' };
-            }
-
-            // HARD YES — a year that looks like "now" or the next year.
-            // qwen3.5-plus/flash knowledge cutoff is around early 2026, so
-            // anything explicitly dated 2026+ or 2025-late strongly suggests
-            // a live lookup is wanted.
-            if (/\b(20(2[5-9]))\b/.test(userText || '')) {
-                return { needs: true, source: 'heuristic', reason: 'recent-year-keyword' };
-            }
-
-            // HARD YES — known live-data categories.
-            const liveCategories = [
-                /\b(stock|share price|ticker|nasdaq|nyse|s&p|forex|exchange rate|crypto|bitcoin|ethereum|coin price)\b/i,
-                /\b(weather|forecast|temperature|rain|snow|storm)\b/i,
-                /\b(news|headline|article|press release|announced|launched|released)\b/i,
-                /\b(score|game|match|fixture|standings|playoff|final)\b/i,
-                /\b(election|polling|vote|ballot|referendum)\b/i,
-                /\b(flight|departure|arrival|airport status|delay)\b/i
-            ];
-            for (const rx of liveCategories) {
-                if (rx.test(userText || '')) {
-                    return { needs: true, source: 'heuristic', reason: 'live-category' };
-                }
-            }
-
-            // HARD YES — the user gave us a URL or a specific page reference.
-            if (/(https?:\/\/|www\.)\S+/i.test(userText || '')) {
-                return { needs: true, source: 'heuristic', reason: 'url-in-prompt' };
-            }
-
-            // HARD YES — "look up", "google", "search for" type phrasing.
-            if (/\b(look up|search (for|the web)|google|find (out|online)|check online|according to .* (website|site|article))\b/i.test(userText || '')) {
-                return { needs: true, source: 'heuristic', reason: 'explicit-lookup-phrase' };
-            }
-
-            // HARD NO — clearly a coding / math / file-analysis question.
-            // Even in "Auto" mode we don't want to search for "how do I sort
-            // a list in Python" or "solve x^2 + 3x = 0". The base model is
-            // good at these.
-            const codeMathRegex = /\b(write (a |me )?(function|script|code|program|python|js|javascript|typescript|c\+\+|java|rust|go|html|css)|debug|fix (this|the) (code|error|bug)|compile|syntax|algorithm|sort|filter|map|reduce|recursion|regex|class |object |method |api call|endpoint|sql query|database schema|migrate|deploy|kubernetes|docker)\b/i;
-            if (codeMathRegex.test(userText || '')) {
-                return { needs: false, source: 'heuristic', reason: 'code-task' };
-            }
-            const mathRegex = /(\$\$.+\$\$|\$[^\$\n]+\$|\\\(.*\\\)|\\\[.*\\\]|\\begin\{|=\s*0$|integrate|derivative|matrix|determinant|factorial|summation|sum of|prove that|simplify|solve for|equation)/i;
-            if (mathRegex.test(userText || '')) {
-                return { needs: false, source: 'heuristic', reason: 'math-task' };
-            }
-
-            // Borderline: defer to the LLM classifier.
-            return null;
-        }
-
-        // LLM-based classifier. Only invoked when the heuristic returns
-        // null (borderline). Uses qwen-flash with max_tokens=1 so the
-        // marginal cost is essentially zero. Returns {needs, source, reason}.
-        async function llmClassifyNeedsSearch(userText) {
-            try {
-                const key = getApiKey();
-                if (!key) return { needs: false, source: 'classifier', reason: 'no-api-key' };
-                const classifierPrompt =
-                    "You are a binary classifier. Decide whether the user's question REQUIRES up-to-date information from the live web to be answered correctly.\n" +
-                    "Reply with exactly one word on a single line: YES or NO.\n" +
-                    "YES = the answer depends on facts that change daily or more often (news, prices, weather, current events, recent releases, today's date-dependent info, a specific URL the user pasted).\n" +
-                    "NO = the question is about general knowledge, coding, math, file analysis, explanations of stable concepts, or anything a well-trained model can answer from its training data alone.\n\n" +
-                    "USER QUESTION:\n" + (userText || '').slice(0, 1500) + "\n\n" +
-                    "ANSWER (YES or NO):";
-                const res = await fetch(API_ENDPOINT, {
-                    method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${key}`,
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        model: 'qwen3.5-flash',
-                        messages: [{ role: 'user', content: classifierPrompt }],
-                        temperature: 0,
-                        max_tokens: 1
-                    })
-                });
-                if (!res.ok) throw new Error('classifier HTTP ' + res.status);
-                const data = await res.json();
-                const ans = ((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').trim().toUpperCase();
-                return { needs: /^Y/.test(ans), source: 'classifier', reason: 'llm-' + (ans || 'EMPTY') };
-            } catch (e) {
-                // If the classifier call fails, default to NO so we don't
-                // accidentally bill the user. Better to give a slightly stale
-                // answer than to spend money on a search that may not be needed.
-                return { needs: false, source: 'classifier', reason: 'classifier-error:' + (e && e.message || e) };
-            }
-        }
-
-        // Main entry: should this turn use the web? Returns
-        // { needs: boolean, source: 'mode'|'heuristic'|'classifier'|'cache', reason: string }
-        async function decideWebSearch(messages) {
-            // Mode "off" short-circuits to NO.
-            if (searchMode === 'off') return { needs: false, source: 'mode', reason: 'mode=off' };
-            // Mode "always" short-circuits to YES.
-            if (searchMode === 'always') return { needs: true, source: 'mode', reason: 'mode=always' };
-            // "auto" path. Vision models don't support enable_search, so NO.
-            const activeModel = pickModelForRequest(!!selectedImageBase64);
-            if (!RESPONSES_CAPABLE_MODELS.has(activeModel)) {
-                return { needs: false, source: 'mode', reason: 'model-not-search-capable' };
-            }
-            const userText = extractUserTextForClassifier(messages);
-            const hasPdf = !!extractedPdfText;
-            const hasSourceFile = !!attachedSourceFile;
-
-            // Cache check: if the user just sent a follow-up on the same
-            // topic, don't re-classify. We key on a fingerprint of the text.
-            const fp = (userText || '').trim().toLowerCase().slice(0, 200);
-            if (lastClassifierDecision && lastClassifierDecision.fp === fp
-                && (Date.now() - lastClassifierDecision.ts) < CLASSIFIER_CACHE_MS) {
-                return { needs: lastClassifierDecision.needs, source: 'cache', reason: lastClassifierDecision.reason };
-            }
-
-            // Layer 1: heuristic.
-            const heur = heuristicNeedsSearch(userText, hasPdf, hasSourceFile);
-            if (heur) {
-                lastClassifierDecision = { fp, ts: Date.now(), needs: heur.needs, reason: heur.reason };
-                return heur;
-            }
-            // Layer 2: cheap LLM classifier. Only fires for genuinely
-            // borderline prompts (estimated <15% of all prompts). If
-            // even THIS is too costly for the user, they can flip the
-            // header to "Off" and heuristic-only will run.
-            const llm = await llmClassifyNeedsSearch(userText);
-            lastClassifierDecision = { fp, ts: Date.now(), needs: llm.needs, reason: llm.reason };
-            return llm;
-        }
-
-        // Decide which model to use for the upcoming request.
-        // If the user attached an image, we MUST use the vision model
-        // (qwen-vl-plus) regardless of the dropdown selection. The
-        // vision model doesn't support enable_search, so search is
-        // forced off for image turns even in "Always On" mode.
-        function pickModelForRequest(hasImage) {
-            if (hasImage) return QWEN_VISION_MODEL;
-            return currentModel || QWEN_MODEL_DEFAULT;
-        }
-
         async function fetchWithRetry(url, options, retries = 2) {
             for (let i = 0; i < retries; i++) {
                 try {
                     const response = await fetch(url, options);
-                    if (!response.ok) {
-                        // Try to capture the Aliyun error body so the
-                        // caller can show a real reason instead of a
-                        // generic "HTTP Error Status N". The Aliyun
-                        // error body is JSON of shape
-                        //   { error: { code, message, type, ... } }
-                        let bodyText = '';
-                        try { bodyText = await response.text(); } catch (e) {}
-                        const friendly = translateAliyunError(response.status, response.statusText, bodyText);
-                        const detail = (friendly.summary || '').trim() || (bodyText ? bodyText.slice(0, 300) : '');
-                        const err = new Error('HTTP ' + response.status + (detail ? ' — ' + detail : ''));
-                        err.status = response.status;
-                        err.aliyunError = friendly;
-                        err.body = bodyText;
-                        throw err;
-                    }
+                    if (!response.ok) throw new Error(`HTTP Error Status ${response.status}`);
                     return await response.json();
                 } catch (err) {
                     if (i === retries - 1) throw err;
@@ -2157,73 +1644,19 @@
         // fetch" / TypeError from CORS), we retry once through a public CORS
         // proxy (corsproxy.io). The proxy appends CORS headers so the
         // browser lets JavaScript read the response.
-        //
-        // An `AbortSignal` is wired in so we can enforce a hard timeout —
-        // without it, a stuck Responses-API call (e.g. a long web-search
-        // chain that the proxy never returns) leaves the spinner hanging
-        // forever. Default timeout is 60s, override via the options arg.
-        //
-        // IMPORTANT (file:// origin fix):
-        //   When the user opens the page via `file:///.../index.html`, the
-        //   browser refuses most CORS requests *and* `fetch()` against
-        //   https://dashscope.aliyuncs.com can hang without ever resolving
-        //   in some Chromium versions. The AbortController was not always
-        //   enough to unstick it. So in addition to the abort, we also run
-        //   the fetch inside `Promise.race` against a timer that *rejects
-        //   unconditionally*. Whichever wins, the awaiter gets a clear
-        //   error and the spinner is replaced.
         async function fetchWithCorsFallback(url, options = {}) {
-            const timeoutMs = options.timeoutMs || 60000;
-            const ctrl = new AbortController();
-            const timer = setTimeout(() => {
-                try { ctrl.abort(); } catch (e) {}
-            }, timeoutMs);
-            const tryFetch = () => {
-                return fetch(url, { ...options, signal: ctrl.signal });
-            };
-            const tryFetchWithHardTimeout = (deadlineMs) => {
-                // Hard backstop: even if the AbortController fails to
-                // unstick a hung fetch, the surrounding promise rejects
-                // after `deadlineMs` and the caller can show a useful
-                // error in the chat bubble.
-                let rejectHard;
-                const hard = new Promise((_, rej) => { rejectHard = () => rej(new Error('client-timeout')); });
-                const t = setTimeout(rejectHard, deadlineMs);
-                return tryFetch()
-                    .then(r => { clearTimeout(t); return r; })
-                    .catch(err => { clearTimeout(t); throw err; })
-                    .catch(err => Promise.race([Promise.reject(err), hard]));
-            };
             try {
-                const r = await tryFetchWithHardTimeout(timeoutMs);
-                if (!r.ok) {
-                    // For non-2xx, grab the body so the caller can show
-                    // the real Aliyun error. (fetchWithRetry handles this
-                    // case for the chat path; the image path uses this
-                    // helper and just throws on non-2xx.)
-                    let t = '';
-                    try { t = await r.text(); } catch (e) {}
-                    const err = new Error(`HTTP ${r.status}` + (t ? ' — ' + t.slice(0, 200) : ''));
-                    err.status = r.status;
-                    err.body = t;
-                    throw err;
-                }
+                const r = await fetch(url, options);
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
                 return await r.json();
             } catch (directErr) {
                 // Only retry on the kind of errors that suggest a CORS /
                 // network block. Real HTTP errors are surfaced as-is.
                 const msg = String(directErr && directErr.message || '');
-                const isAbort = directErr && (directErr.name === 'AbortError' || /aborted|abort|timeout|client-timeout/i.test(msg));
                 const isCorsLike = (
                     directErr instanceof TypeError ||
-                    /failed to fetch|networkerror|load failed|cors|client-timeout/i.test(msg)
+                    /failed to fetch|networkerror|load failed|cors/i.test(msg)
                 );
-                // If we timed out on the direct call, do NOT retry
-                // through the proxy — it'd just hang again. Bubble up
-                // with a clear message.
-                if (isAbort && !isCorsLike) {
-                    throw new Error('Request timed out after ' + (timeoutMs/1000) + 's. The API may be slow or unreachable. Try a different model.');
-                }
                 if (!isCorsLike) throw directErr;
                 const proxied = CORS_PROXY + encodeURIComponent(url);
                 const headers = { ...(options.headers || {}) };
@@ -2231,21 +1664,13 @@
                 // must be a URL param, but the /?proxy= form supports POSTs
                 // with the body forwarded as a query string. We just retry
                 // with the same method/body and let the proxy handle it.
-                const ctrl2 = new AbortController();
-                const timer2 = setTimeout(() => { try { ctrl2.abort(); } catch (e) {} }, timeoutMs);
-                let r2;
-                try {
-                    r2 = await Promise.race([
-                        fetch(proxied, { ...options, headers, signal: ctrl2.signal }),
-                        new Promise((_, rej) => setTimeout(() => rej(new Error('client-timeout')), timeoutMs))
-                    ]);
-                } finally { clearTimeout(timer2); }
+                const r2 = await fetch(proxied, options);
                 if (!r2.ok) {
                     const t = await r2.text().catch(() => '');
                     throw new Error(`CORS-proxy retry failed (${r2.status}): ${t || msg}`);
                 }
                 return await r2.json();
-            } finally { clearTimeout(timer); }
+            }
         }
 
         async function fetchWithCorsFallbackRaw(url, options = {}) {
@@ -2611,49 +2036,8 @@
 
             const aiNode = appendMessage('assistant', '<i class="fas fa-circle-notch fa-spin text-purple-400"></i> Parsing context data streams...');
 
-            // Safety net: a hard wall-clock deadline from the moment the
-            // user hits Send. If everything else fails (a fetch that
-            // never returns, an AbortController that doesn't fire, a
-            // hung stream parser), the safety-net promise rejects with
-            // a clear "Request timed out" message and the spinner goes
-            // away. The user's request still gets re-enabled so they
-            // can try again.
-            const HARD_DEADLINE_MS = 120000; // 2 minutes
-            let hardDeadlineHandle = null;
-            let hardDeadlineReject = null;
-            const hardDeadlinePromise = new Promise((_, reject) => {
-                hardDeadlineReject = () => reject(new Error('Hard deadline ' + (HARD_DEADLINE_MS/1000) + 's exceeded. Aborting to unblock the UI.'));
-                hardDeadlineHandle = setTimeout(hardDeadlineReject, HARD_DEADLINE_MS);
-            });
-
             try {
                 let activePayloadPackage = [];
-
-                // ===== WEB SEARCH DECISION =============================
-                // Decide *before* the API call whether to fire a web
-                // search. The decision is layered (heuristic first,
-                // then a cheap classifier) so the user only pays for
-                // searches that genuinely need live data.
-                const hasImage = !!selectedImageBase64;
-                const useModel = pickModelForRequest(hasImage);
-                // We can't run decideWebSearch() yet because
-                // activePayloadPackage is empty (the system messages +
-                // chat history are pushed below). The classifier only
-                // needs the user's last text, so we call it with
-                // chatHistory for now and update the cache key inside.
-                const finalDecision = await decideWebSearch(chatHistory);
-                // canSearch = search is wanted AND the active model is
-                // Responses-API-capable AND we don't have an image (vision
-                // model doesn't go through the Responses path).
-                const canSearch = finalDecision.needs
-                    && RESPONSES_CAPABLE_MODELS.has(useModel)
-                    && !hasImage;
-                // We commit to a search call when canSearch is true. If
-                // canSearch is false (mode=off, vision, or non-supported
-                // model), we fall through to a plain Chat Completions call
-                // with no enable_search.
-                const willSearch = canSearch;
-                const useResponsesApi = canSearch;
 
                 // ===== Real-time data injection =================================
                 // The base model (qwen-vl-plus) has a stale knowledge cutoff
@@ -2726,9 +2110,6 @@
                         // ===== Rule 4: Python / code generation =====
                         "RULE 4 — PYTHON / CODE GENERATION:\n" +
                         "When the user asks for Python code (or any code) AND it is NOT an image-generation request covered by the top-priority rule, ALWAYS wrap the complete runnable script in a single fenced ```python code block (or the appropriate language) so the chatbot UI can render a 'Download .py' button. Include all imports, helper functions, a main() entry point, and an `if __name__ == \"__main__\":` guard. If you embed a filename hint, place it on the first 5 lines using `# filename: my_script.py` so the download uses that name.\n\n" +
-                        // ===== Rule 5: citations when web search is used =====
-                        "RULE 5 — CITATIONS WHEN YOU USED THE WEB:\n" +
-                        "If live web results were provided to you (the host injected search results), cite them inline as [1], [2], [3], etc. matching the order in the search results. Append a 'Sources' block at the very end of your reply listing each one. If web results were NOT provided, do NOT invent sources or fabricate URLs.\n\n" +
                         // ===== Bottom reminder =====
                         "FINAL REMINDER — IMAGE GENERATION OVERRIDE:\n" +
                         "If the user's intent is to obtain a generated image (not code that draws one), you MUST reply with ONLY `IMAGE_GEN: <prompt>` and nothing else. Do not add a sentence before or after it. Do not wrap it in a code fence. Do not write 'Sure, here you go:' first. The chat UI will handle the rest."
@@ -2736,207 +2117,23 @@
 
                 activePayloadPackage.push(...chatHistory);
 
-                // ===== Update the spinner to reflect what we're doing =====
-                if (willSearch) {
-                    aiNode.innerHTML = '<i class="fas fa-globe fa-spin text-sky-400"></i> Searching the web and composing a response…';
-                } else {
-                    aiNode.innerHTML = '<i class="fas fa-circle-notch fa-spin text-purple-400"></i> Parsing context data streams...';
-                }
-
                 const keyForRequest = getApiKey();
                 if (!keyForRequest) throw new Error("Missing API key");
 
-                // ===========================================================
-                // Build the request body + pick the endpoint.
-                // ---------------------------------------------------------------
-                // Two paths:
-                //   (A) Responses API  — `/compatible-mode/v1/responses`
-                //       Used when web search is needed. The Responses API is
-                //       the only OpenAI-compatible endpoint where web search
-                //       actually works as users expect: the `web_search` tool
-                //       is invoked server-side, the search results are
-                //       injected into the model's context, and the response
-                //       carries citation annotations we can render.
-                //   (B) Chat Completions — `/compatible-mode/v1/chat/completions`
-                //       Used for everything else (text-only without search,
-                //       vision/image inputs, the cheap LLM classifier).
-                // ===========================================================
-                let requestUrl, requestBody;
-                if (useResponsesApi) {
-                    requestUrl = RESPONSES_ENDPOINT;
-                    // The Responses API takes `instructions` (system prompt)
-                    // and `input` (an array of role-tagged messages OR a
-                    // single string). We fold our system messages into
-                    // `instructions` and push the rest into `input`.
-                    const systemText = activePayloadPackage
-                        .filter(m => m.role === 'system' && typeof m.content === 'string')
-                        .map(m => m.content)
-                        .join('\n\n');
-                    // Convert chat-format history (role/content) into the
-                    // Responses-API input format. Content may be a string
-                    // OR an array of typed parts (text/image_url); we keep
-                    // that structure intact because the Responses API
-                    // accepts it as-is.
-                    const inputMessages = activePayloadPackage
-                        .filter(m => m.role !== 'system')
-                        .map(m => ({
-                            role: m.role,
-                            content: m.content
-                        }));
-                    requestBody = {
-                        model: useModel,
-                        instructions: systemText || undefined,
-                        input: inputMessages,
-                        // `web_search` is the tool that actually injects
-                        // results into the model's context. `web_extractor`
-                        // lets the model read full pages. We enable both
-                        // for best results. The Aliyun docs recommend this
-                        // exact combo.
-                        tools: [
-                            { type: 'web_search' },
-                            { type: 'web_extractor' }
-                        ],
-                        temperature: 0.3
-                    };
-                } else {
-                    requestUrl = API_ENDPOINT;
-                    requestBody = {
-                        model: useModel,
+                const serverResponseData = await fetchWithRetry(API_ENDPOINT, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${keyForRequest}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        model: QWEN_MODEL,
                         messages: activePayloadPackage,
                         temperature: 0.3
-                    };
-                }
+                    })
+                });
 
-                // Fetch with CORS fallback + hard timeout. The Responses
-                // API path needs a long timeout because web_search +
-                // web_extractor can chain several requests server-side.
-                // 90s is enough for almost every prompt and short
-                // enough that a hung connection doesn't pin the UI.
-                const responseTimeoutMs = useResponsesApi ? 90000 : 60000;
-                let serverResponseData;
-                try {
-                    serverResponseData = await fetchWithCorsFallback(requestUrl, {
-                        method: 'POST',
-                        headers: {
-                            'Authorization': `Bearer ${keyForRequest}`,
-                            'Content-Type': 'application/json'
-                        },
-                        body: JSON.stringify(requestBody),
-                        timeoutMs: responseTimeoutMs
-                    });
-                } catch (firstErr) {
-                    // For the chat-completions path, try fetchWithRetry
-                    // once more (it has its own 1s/2s backoff loop). For
-                    // the Responses-API path, retry once through the
-                    // proxy with a longer timeout in case the direct
-                    // request was just being throttled.
-                    console.warn('[chat] primary call failed, retrying', firstErr);
-                    if (useResponsesApi) {
-                        serverResponseData = await fetchWithCorsFallback(requestUrl, {
-                            method: 'POST',
-                            headers: {
-                                'Authorization': `Bearer ${keyForRequest}`,
-                                'Content-Type': 'application/json'
-                            },
-                            body: JSON.stringify(requestBody),
-                            timeoutMs: 120000
-                        });
-                    } else {
-                        serverResponseData = await fetchWithRetry(requestUrl, {
-                            method: 'POST',
-                            headers: {
-                                'Authorization': `Bearer ${keyForRequest}`,
-                                'Content-Type': 'application/json'
-                            },
-                            body: JSON.stringify(requestBody)
-                        });
-                    }
-                }
-
-                // If the call actually triggered a search, bump the counter.
-                // DashScope doesn't always return a clean "did I search" flag
-                // on the OpenAI-compatible endpoint, so we use the response
-                // shape: when search_info is present and non-empty, we
-                // definitely paid. When enable_search was sent but no results
-                // came back, we conservatively still count it as 1 call
-                // (the search endpoint was still invoked).
-                if (willSearch) {
-                    sessionSearchCalls += 1;
-                    updateSearchUsageBadge();
-                    // Budget guard: if Auto mode has been burning cash, flip
-                    // to Off so the user doesn't get a surprise bill. The
-                    // user can re-enable manually from the header.
-                    if (searchMode === 'auto' && sessionSearchCalls >= AUTO_BUDGET_CAP) {
-                        searchMode = 'off';
-                        saveSearchMode();
-                        updateSearchModeLabel();
-                        console.warn('[search] auto-flipping to Off after ' + sessionSearchCalls + ' calls this session');
-                    }
-                }
-
-                // ===========================================================
-                // Parse the response. We support two shapes:
-                //   (A) Responses API:
-                //       { output: [ { type: 'message', content: [ { type: 'output_text', text: '...', annotations: [...] } ] } ],
-                //         output_text: '...' }
-                //       Annotations on `output_text` parts carry url_citation
-                //       entries: { type: 'url_citation', url, title, start_index, end_index }
-                //   (B) Chat Completions:
-                //       { choices: [ { message: { content: '...' } } ],
-                //         (optionally) search_info: { search_results: [...] } }
-                // ===========================================================
-                let botOutputStringText = '';
-                let searchResults = [];
-                if (useResponsesApi) {
-                    // Walk the output array. The assistant message is
-                    // usually output[0] with type=message.
-                    const outputArr = (serverResponseData && serverResponseData.output) || [];
-                    const textParts = [];
-                    const seenCitations = new Set();
-                    for (const item of outputArr) {
-                        if (!item || !Array.isArray(item.content)) continue;
-                        for (const part of item.content) {
-                            if (!part) continue;
-                            if (part.type === 'output_text' && typeof part.text === 'string') {
-                                textParts.push(part.text);
-                                // Pull citation annotations off the text part.
-                                if (Array.isArray(part.annotations)) {
-                                    for (const ann of part.annotations) {
-                                        if (ann && ann.type === 'url_citation' && ann.url) {
-                                            const key = ann.url;
-                                            if (seenCitations.has(key)) continue;
-                                            seenCitations.add(key);
-                                            searchResults.push({
-                                                index: searchResults.length + 1,
-                                                title: ann.title || ann.url,
-                                                url: ann.url
-                                            });
-                                        }
-                                    }
-                                }
-                            } else if (part.type === 'text' && typeof part.text === 'string') {
-                                // Some Responses-API payloads use plain 'text'.
-                                textParts.push(part.text);
-                            }
-                        }
-                    }
-                    botOutputStringText = textParts.join('') || (serverResponseData.output_text || '');
-                    // Also check a top-level search_info in case the
-                    // platform returns it there (it sometimes does).
-                    if (!searchResults.length && serverResponseData && serverResponseData.search_info && Array.isArray(serverResponseData.search_info.search_results)) {
-                        searchResults = serverResponseData.search_info.search_results.map((r, i) => ({
-                            index: (r && r.index != null) ? r.index : (i + 1),
-                            title: (r && r.title) || ('Source ' + (i + 1)),
-                            url: (r && r.url) || ''
-                        })).filter(r => r.url);
-                    }
-                } else {
-                    // Chat Completions path.
-                    botOutputStringText = (serverResponseData.choices && serverResponseData.choices[0] && serverResponseData.choices[0].message && serverResponseData.choices[0].message.content) || '';
-                    searchResults = (serverResponseData && serverResponseData.search_info && Array.isArray(serverResponseData.search_info.search_results) && serverResponseData.search_info.search_results) ||
-                                    (serverResponseData && serverResponseData.choices && serverResponseData.choices[0] && serverResponseData.choices[0].search_info && Array.isArray(serverResponseData.choices[0].search_info.search_results) && serverResponseData.choices[0].search_info.search_results) ||
-                                    [];
-                }
+                const botOutputStringText = serverResponseData.choices[0].message.content;
 
                 // ---- IMAGE_GEN routing -----------------------------
                 // If the assistant signals an image generation request via
@@ -2979,17 +2176,7 @@
                 }
                 // ---------------------------------------------------
 
-                // Render the assistant reply, prefixed with a small "searched
-                // the web" badge if a search was used.
-                let finalHtml = '';
-                if (willSearch) {
-                    finalHtml += '<div class="flex items-center gap-1.5 mb-2 text-[10px] uppercase tracking-wider font-semibold text-sky-400"><i class="fas fa-globe-americas"></i> Searched the web · <span class="text-gray-500 normal-case font-normal">' + (finalDecision.source || '') + '</span></div>';
-                }
-                finalHtml += renderMarkdownToHtml(botOutputStringText || '');
-                if (searchResults.length) {
-                    finalHtml += renderCitationsBlock(searchResults);
-                }
-                aiNode.innerHTML = DOMPurify.sanitize(finalHtml);
+                aiNode.innerHTML = DOMPurify.sanitize(renderMarkdownToHtml(botOutputStringText));
                 if (typeof Prism !== 'undefined') Prism.highlightAllUnder(aiNode);
                 decorateCodeBlocks(aiNode);
                 // Typeset the freshly-rendered assistant bubble. We do this
@@ -3004,115 +2191,12 @@
 
             } catch (err) {
                 console.error(err);
-                if (hardDeadlineHandle) clearTimeout(hardDeadlineHandle);
-                // If the failure was a Responses-API-specific error (404,
-                // InvalidParameter, ModelNotFound, ...), retry once via
-                // Chat Completions without the web_search tool. That way
-                // the user at least gets an answer when their account
-                // doesn't support the Responses API yet, instead of a
-                // hard error every time.
-                if (useResponsesApi && err && (err.status === 404 || err.status === 400 || (err.aliyunError && /Response|web_search|tool|InvalidParameter|Model/i.test(err.aliyunError.code || '')))) {
-                    try {
-                        aiNode.innerHTML = '<i class="fas fa-circle-notch fa-spin text-purple-400"></i> Responses API not available for this account, falling back…';
-                        const fallback = await fetchWithRetry(API_ENDPOINT, {
-                            method: 'POST',
-                            headers: {
-                                'Authorization': `Bearer ${getApiKey()}`,
-                                'Content-Type': 'application/json'
-                            },
-                            body: JSON.stringify({
-                                model: useModel === QWEN_VISION_MODEL ? useModel : 'qwen-plus',
-                                messages: activePayloadPackage,
-                                temperature: 0.3
-                            })
-                        });
-                        const fallbackText = (fallback.choices && fallback.choices[0] && fallback.choices[0].message && fallback.choices[0].message.content) || '';
-                        aiNode.innerHTML = DOMPurify.sanitize(
-                            '<div class="flex items-center gap-1.5 mb-2 text-[10px] uppercase tracking-wider font-semibold text-amber-400"><i class="fas fa-exclamation-circle"></i> Web search unavailable for this account, answered without it</div>' +
-                            renderMarkdownToHtml(fallbackText)
-                        );
-                        if (typeof Prism !== 'undefined') Prism.highlightAllUnder(aiNode);
-                        decorateCodeBlocks(aiNode);
-                        typesetMath(aiNode);
-                        chatHistory.push({ role: "assistant", content: fallbackText });
-                        chatSessionsRegistry[currentSessionId].history = chatHistory;
-                        saveSessionsToLocalStorage();
-                        DOM.container.scrollIntoView({ behavior: 'smooth', block: 'end' });
-                        return;
-                    } catch (fallbackErr) {
-                        console.error('Fallback also failed', fallbackErr);
-                        err = fallbackErr;
-                    }
-                }
-
-                // Build a useful error message instead of the generic
-                // "Transmission fault" we had before. Distinguish:
-                //   - 401/403 → API key issue
-                //   - 402 / InsufficientBalance / QuotaExceeded → billing
-                //   - 404 / ModelNotFound → model/region mismatch
-                //   - 429 / Throttling → rate limit
-                //   - other → show whatever the API actually said
-                const aliyun = err && err.aliyunError;
-                const code = aliyun && aliyun.code;
-                const hint = aliyun && aliyun.hint;
-                const message = aliyun && aliyun.message;
-                const isAuth = err && (err.status === 401 || err.status === 403) ||
-                               /401|403|InvalidApiKey|InvalidAccessKeyId/i.test(String(code || '') + ' ' + String(err && err.message || ''));
-                const isBilling = err && err.status === 402 ||
-                                  /InsufficientBalance|InsufficientFunds|QuotaExceeded|BillingForbidden/i.test(String(code || '') + ' ' + String(err && err.message || ''));
-                const isModel = err && err.status === 404 ||
-                                /ModelNotFound|InvalidParameter\.Model/i.test(String(code || ''));
-                let html;
-                if (isAuth) {
-                    html = '<span class="text-red-400"><i class="fas fa-exclamation-triangle mr-2"></i><b>API key rejected (401/403).</b> Open the <b>API Key</b> button and paste a valid Aliyun DashScope key.' + (message ? '<br><span class="text-[10px] text-gray-400">' + String(message).replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])) + '</span>' : '') + '</span>';
-                } else if (isBilling) {
-                    html = '<span class="text-red-400"><i class="fas fa-coins mr-2"></i><b>Out of credit.</b> Your Aliyun DashScope account has no remaining quota or has not been recharged.' +
-                           '<br><span class="text-amber-300">Recharge here:</span> <a href="https://dashscope.console.aliyun.com/" target="_blank" rel="noopener" class="text-purple-400 hover:text-purple-300 underline">dashscope.console.aliyun.com</a>' +
-                           (code ? '<br><span class="text-[10px] text-gray-400">Error code: ' + String(code) + (message ? ' — ' + String(message) : '') + '</span>' : '') +
-                           '</span>';
-                } else if (isModel) {
-                    html = '<span class="text-red-400"><i class="fas fa-microchip mr-2"></i><b>Model not available.</b> ' + (hint || 'The Responses API or this model may not be enabled on your account.') +
-                           '<br><span class="text-amber-300">Try:</span> switch the model in the header dropdown to <b>qwen-plus</b> or <b>qwen3.5-flash</b>.' +
-                           (code ? '<br><span class="text-[10px] text-gray-400">Error code: ' + String(code) + (message ? ' — ' + String(message) : '') + '</span>' : '') +
-                           '</span>';
-                } else if (err && err.status === 429) {
-                    html = '<span class="text-red-400"><i class="fas fa-hourglass-half mr-2"></i><b>Rate limit hit (429).</b> ' + (message || 'Slow down and try again in a few seconds.') + '</span>';
-                } else if (/timed out|client-timeout|abort/i.test(String(err && err.message || ''))) {
-                    // Network-level timeout. The most common cause when
-                    // opening the page as file:// is that the browser
-                    // blocks the cross-origin request silently and the
-                    // AbortController timeout fires. Tell the user how
-                    // to fix it instead of just "Request failed".
-                    const isFileOrigin = location.protocol === 'file:';
-                    html = '<span class="text-red-400"><i class="fas fa-hourglass-half mr-2"></i><b>Request timed out.</b> The browser could not get a response from the Aliyun API within the limit.' +
-                           (isFileOrigin
-                            ? '<br><span class="text-amber-300">Likely cause:</span> you opened this page as <code>file:///...</code> and the browser is blocking the cross-origin API call.' +
-                              '<br><span class="text-amber-300">Fix:</span> serve the page from a local web server instead. Open a terminal in this folder and run:<br>' +
-                              '<code class="block bg-[#0b0d0e] border border-[#2d2f34] rounded-md px-2 py-1 my-1 text-[11px] text-emerald-300">python -m http.server 8000</code>' +
-                              'then visit <code>http://localhost:8000/index.html</code> in your browser. Web search will start working.'
-                            : '<br><span class="text-amber-300">Try:</span> switch to a different model, or check your network connection.') +
-                           '</span>';
-                } else if (/failed to fetch|networkerror|load failed|cors/i.test(String(err && err.message || ''))) {
-                    const isFileOrigin = location.protocol === 'file:';
-                    html = '<span class="text-red-400"><i class="fas fa-shield-alt mr-2"></i><b>Browser blocked the request (CORS).</b> The Aliyun API was never reached.' +
-                           (isFileOrigin
-                            ? '<br><span class="text-amber-300">Likely cause:</span> this page is open as <code>file:///...</code>, and browsers do not allow cross-origin fetch from file:// pages.' +
-                              '<br><span class="text-amber-300">Fix:</span> serve the page locally. Run <code class="bg-[#0b0d0e] px-1.5 py-0.5 rounded text-[11px] text-emerald-300">python -m http.server 8000</code> in this folder, then open <code>http://localhost:8000/index.html</code>.'
-                            : '<br><span class="text-amber-300">Try:</span> disable browser extensions that block cross-origin requests, or try a different network.') +
-                           '</span>';
-                } else {
-                    html = '<span class="text-red-400"><i class="fas fa-exclamation-triangle mr-2"></i><b>Request failed.</b> ' +
-                           (hint || 'The Aliyun API returned an error.') +
-                           (message ? '<br><span class="text-[10px] text-gray-400">' + String(message).replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])) + '</span>' : '') +
-                           (err && err.status ? '<br><span class="text-[10px] text-gray-500">HTTP ' + err.status + (code ? ' · ' + code : '') + '</span>' : '') +
-                           '</span>';
-                }
-                aiNode.innerHTML = html;
+                const isAuth = /401|403|auth|key/i.test(String(err && err.message));
+                aiNode.innerHTML = `<span class="text-red-400"><i class="fas fa-exclamation-triangle mr-2"></i>${isAuth ? "API key rejected (401/403). Open the <b>API Key</b> button and paste a valid Aliyun DashScope key." : "Transmission fault. Please check key configuration structures or API limits."}</span>`;
                 chatHistory.pop();
                 chatSessionsRegistry[currentSessionId].history = chatHistory;
                 saveSessionsToLocalStorage();
             } finally {
-                if (hardDeadlineHandle) clearTimeout(hardDeadlineHandle);
                 DOM.container.scrollIntoView({ behavior: 'smooth', block: 'end' });
                 evaluateButtonStatus();
             }
