@@ -627,8 +627,14 @@
                                 <i class="fas fa-camera text-xl"></i>
                             </button>
 
+                            <!-- Video: frames are sampled in the browser and sent to the vision model -->
+                            <input type="file" id="videoInput" accept="video/*" class="hidden">
+                            <button type="button" id="uploadVideoBtn" class="text-gray-400 hover:text-purple-400 transition-colors cursor-pointer" title="Upload a video for the AI to analyze">
+                                <i class="fas fa-film text-xl"></i>
+                            </button>
+
                             <input type="file" id="pdfFileInput" accept=".pdf" class="hidden">
-                            <button type="button" id="uploadPdfBtn" class="text-gray-400 hover:text-red-400 transition-colors cursor-pointer" title="Upload Document File (.pdf)">
+                            <button type="button" id="uploadPdfBtn" class="text-gray-400 hover:text-red-400 transition-colors cursor-pointer" title="Upload a PDF (normal or scanned — scanned pages are read with OCR)">
                                 <i class="fas fa-file-pdf text-xl"></i>
                             </button>
 
@@ -705,6 +711,27 @@
         // Aliyun DashScope charges $10 per 1,000 search calls for the `agent`
         // strategy (default). Track this so the user can see the running cost.
         const SEARCH_COST_PER_CALL_USD = 0.01; // $10 / 1000
+        // Web-search speed settings. A search turn used to chain
+        // web_search + web_extractor (full page downloads), run with the
+        // model's "thinking" mode on, wait for the whole answer before
+        // showing anything, and retry for up to 120s more on failure.
+        // Now: web_search only, thinking off, streamed output, short timeout.
+        const SEARCH_TIMEOUT_MS = 45000;
+        const CLASSIFIER_TIMEOUT_MS = 2500;
+        // OCR for scanned PDFs. qwen-vl-ocr is Aliyun's dedicated OCR model;
+        // if the account can't use it we fall back to the vision model, and
+        // if the API is unreachable we fall back to Tesseract.js in-browser.
+        const OCR_MODEL = "qwen-vl-ocr";
+        const OCR_MAX_PAGES = 60;          // safety cap on cost / time
+        const OCR_CONCURRENCY = 3;         // pages processed in parallel
+        const OCR_MIN_CHARS_PER_PAGE = 25; // below this a page is treated as scanned
+        const TESSERACT_CDN = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+        // Video analysis: frames are sampled in the browser (no upload to a
+        // third party) and sent to the vision model as an ordered image list.
+        const VIDEO_MAX_FRAMES = 16;
+        const VIDEO_MIN_FRAMES = 4;
+        const VIDEO_FRAME_MAX_WIDTH = 768;
+        const VIDEO_MAX_FILE_BYTES = 1024 * 1024 * 1024; // 1 GB (decoded locally)
         const API_KEY_STORAGE_KEY = "tahar_dashscope_api_key";
         const MODEL_STORAGE_KEY = "tahar_dashscope_model";
         const SEARCH_MODE_STORAGE_KEY = "tahar_search_mode"; // "off" | "auto" | "always"
@@ -733,6 +760,7 @@
         // State Management Registers
         let chatHistory = [];
         let selectedImageBase64 = null;
+        let selectedVideo = null; // { name, duration, frames: [{ t, dataUrl }] }
         let extractedPdfText = "";
         let attachedSourceFile = null;
         let currentSessionId = null;
@@ -981,8 +1009,30 @@
             renderSidebarSessions();
         }
 
+        const VIDEO_MARKER = "[ATTACHED VIDEO:";
+        // Video frames are large (several hundred KB per video). Keep them in
+        // memory for follow-up questions in this tab, but don't write them
+        // to localStorage, which has a ~5 MB quota per site.
+        function stripVideoFramesForStorage(registry) {
+            const out = {};
+            for (const [id, sess] of Object.entries(registry || {})) {
+                const history = (sess.history || []).map(msg => {
+                    if (!Array.isArray(msg.content)) return msg;
+                    const isVideoTurn = msg.content.some(p => p && p.type === 'text' && typeof p.text === 'string' && p.text.startsWith(VIDEO_MARKER));
+                    if (!isVideoTurn) return msg;
+                    return { ...msg, content: msg.content.filter(p => p && p.type !== 'image_url') };
+                });
+                out[id] = { ...sess, history };
+            }
+            return out;
+        }
+
         function saveSessionsToLocalStorage() {
-            localStorage.setItem('qwen_bot_sessions_vault', JSON.stringify(chatSessionsRegistry));
+            try {
+                localStorage.setItem('qwen_bot_sessions_vault', JSON.stringify(stripVideoFramesForStorage(chatSessionsRegistry)));
+            } catch (e) {
+                console.warn('[storage] could not save sessions (quota?)', e);
+            }
             renderSidebarSessions();
         }
 
@@ -1059,7 +1109,7 @@
                         const textObj = msg.content.find(item => item.type === "text");
                         if (textObj) {
                             renderableText = textObj.text;
-                            if (renderableText.includes("[BACKGROUND CONTEXT FROM UPLOADED PDF DOCUMENT]")) {
+                            if (renderableText.startsWith(VIDEO_MARKER) || renderableText.includes("[BACKGROUND CONTEXT FROM UPLOADED PDF DOCUMENT]")) {
                                 const indexMarker = renderableText.indexOf("[USER QUESTION / DIRECTION]:\n");
                                 if (indexMarker !== -1) {
                                     renderableText = renderableText.substring(indexMarker + 29);
@@ -1119,7 +1169,7 @@
 
         function evaluateButtonStatus() {
             const hasText = DOM.input.value.trim().length > 0;
-            const hasImage = selectedImageBase64 !== null;
+            const hasImage = selectedImageBase64 !== null || selectedVideo !== null;
             const hasPdf = extractedPdfText.length > 0;
             const hasFile = attachedSourceFile !== null;
             DOM.sendBtn.disabled = !(hasText || hasImage || hasPdf || hasFile);
@@ -1155,6 +1205,7 @@
             if (!file) return;
             const reader = new FileReader();
             reader.onload = (event) => {
+                selectedVideo = null;
                 selectedImageBase64 = event.target.result;
                 imagePreview.src = selectedImageBase64;
                 imagePreview.classList.remove('hidden');
@@ -1165,6 +1216,121 @@
                 evaluateButtonStatus();
             };
             reader.readAsDataURL(file);
+        });
+
+        // ===========================================================
+        // VIDEO UPLOAD + FRAME SAMPLING
+        // The vision model can't take a raw video file from a browser
+        // reliably (size limits, base64 caps), so we decode the video
+        // locally with a <video> element, grab evenly spaced frames on a
+        // canvas, and send them to the model as an ordered frame list
+        // with timestamps. Nothing leaves the browser except the frames.
+        // ===========================================================
+        const videoInput = document.getElementById('videoInput');
+        const uploadVideoBtn = document.getElementById('uploadVideoBtn');
+        uploadVideoBtn.addEventListener('click', () => videoInput.click());
+
+        function formatTimestamp(sec) {
+            sec = Math.max(0, Math.floor(sec));
+            const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+            const mm = String(m).padStart(2, '0'), ss = String(s).padStart(2, '0');
+            return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+        }
+
+        function waitForEvent(el, okEvent, timeoutMs = 15000) {
+            return new Promise((resolve, reject) => {
+                const t = setTimeout(() => { cleanup(); reject(new Error('Timed out waiting for ' + okEvent)); }, timeoutMs);
+                const onOk = () => { cleanup(); resolve(); };
+                const onErr = () => { cleanup(); reject(new Error('This video format cannot be decoded by your browser. Try MP4 (H.264) or WebM.')); };
+                function cleanup() { clearTimeout(t); el.removeEventListener(okEvent, onOk); el.removeEventListener('error', onErr); }
+                el.addEventListener(okEvent, onOk, { once: true });
+                el.addEventListener('error', onErr, { once: true });
+            });
+        }
+
+        async function extractVideoFrames(file, onProgress) {
+            const url = URL.createObjectURL(file);
+            const video = document.createElement('video');
+            video.muted = true;
+            video.playsInline = true;
+            video.preload = 'auto';
+            video.src = url;
+            try {
+                await waitForEvent(video, 'loadedmetadata');
+                let duration = video.duration;
+                // Some recorders (e.g. MediaRecorder webm) report Infinity
+                // until you seek far ahead once.
+                if (!isFinite(duration) || duration <= 0) {
+                    video.currentTime = 1e7;
+                    await waitForEvent(video, 'seeked').catch(() => {});
+                    duration = video.duration;
+                }
+                if (!isFinite(duration) || duration <= 0) duration = 1;
+                // ~1 frame every 2s for short clips, capped for long ones.
+                const count = Math.max(VIDEO_MIN_FRAMES, Math.min(VIDEO_MAX_FRAMES, Math.ceil(duration / 2)));
+                const vw = video.videoWidth || 640, vh = video.videoHeight || 360;
+                const scale = Math.min(1, VIDEO_FRAME_MAX_WIDTH / vw);
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(vw * scale);
+                canvas.height = Math.round(vh * scale);
+                const ctx = canvas.getContext('2d');
+                const frames = [];
+                for (let i = 0; i < count; i++) {
+                    // Sample the middle of each equal segment so we never
+                    // land exactly on the (often black) first/last frame.
+                    const t = Math.min(duration - 0.05, ((i + 0.5) / count) * duration);
+                    video.currentTime = Math.max(0, t);
+                    await waitForEvent(video, 'seeked');
+                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    frames.push({ t, dataUrl: canvas.toDataURL('image/jpeg', 0.72) });
+                    if (onProgress) onProgress(i + 1, count);
+                }
+                return { duration, width: vw, height: vh, frames };
+            } finally {
+                video.removeAttribute('src');
+                video.load();
+                URL.revokeObjectURL(url);
+            }
+        }
+
+        videoInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (file.size > VIDEO_MAX_FILE_BYTES) {
+                alert("Video is too large (max 1 GB).");
+                videoInput.value = '';
+                return;
+            }
+            // A video replaces any staged photo (one media item per turn).
+            selectedImageBase64 = null;
+            selectedVideo = null;
+            imagePreview.classList.add('hidden');
+            mediaTypeLabel.innerText = "Processing video…";
+            mediaTypeLabel.className = "text-xs text-purple-400 font-semibold";
+            mediaDetailLabel.innerText = file.name;
+            mediaPreviewContainer.classList.replace('hidden', 'flex');
+            uploadVideoBtn.disabled = true;
+            evaluateButtonStatus();
+            try {
+                const info = await extractVideoFrames(file, (done, total) => {
+                    mediaTypeLabel.innerText = `Sampling frames ${done}/${total}…`;
+                });
+                selectedVideo = { name: file.name, duration: info.duration, frames: info.frames };
+                imagePreview.src = info.frames[0].dataUrl;
+                imagePreview.classList.remove('hidden');
+                mediaTypeLabel.innerText = "Video ready for analysis";
+                mediaTypeLabel.className = "text-xs text-purple-400 font-semibold";
+                mediaDetailLabel.innerText = `${file.name} · ${formatTimestamp(info.duration)} · ${info.frames.length} frames`;
+            } catch (err) {
+                console.error(err);
+                alert("Could not read this video: " + (err && err.message || err));
+                selectedVideo = null;
+                mediaPreviewContainer.classList.replace('flex', 'hidden');
+            } finally {
+                uploadVideoBtn.disabled = false;
+                videoInput.value = '';
+                evaluateButtonStatus();
+            }
         });
 
         // ===========================================================
@@ -1275,6 +1441,7 @@
             }
             ctx.drawImage(cameraStream, 0, 0, cameraCanvas.width, cameraCanvas.height);
 
+            selectedVideo = null;
             selectedImageBase64 = cameraCanvas.toDataURL('image/jpeg');
             imagePreview.src = selectedImageBase64;
             imagePreview.classList.remove('hidden');
@@ -1292,6 +1459,8 @@
 
         removeMediaBtn.addEventListener('click', () => {
             selectedImageBase64 = null;
+            selectedVideo = null;
+            videoInput.value = '';
             imageInput.value = '';
             imagePreview.classList.add('hidden');
             mediaPreviewContainer.classList.replace('flex', 'hidden');
@@ -1347,47 +1516,180 @@
             evaluateButtonStatus();
         });
 
-        // --- PDF PARSING ---
+        // --- PDF PARSING (text layer + OCR for scanned pages) ---
+        // 1) Read the text layer of every page with pdf.js (instant).
+        // 2) Pages with (almost) no text are scanned images: render them
+        //    to a canvas and OCR them. Mixed PDFs (some typed pages, some
+        //    scanned) are handled page by page.
         uploadPdfBtn.addEventListener('click', () => pdfFileInput.click());
+
+        async function renderPdfPageToJpeg(pdf, pageNum, targetWidth = 1600) {
+            const page = await pdf.getPage(pageNum);
+            const base = page.getViewport({ scale: 1 });
+            const scale = Math.min(3, Math.max(1, targetWidth / base.width));
+            const viewport = page.getViewport({ scale });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(viewport.width);
+            canvas.height = Math.round(viewport.height);
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            await page.render({ canvasContext: ctx, viewport }).promise;
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+            canvas.width = canvas.height = 0; // free memory
+            return dataUrl;
+        }
+
+        let ocrModelUnavailable = false;
+        async function ocrImageWithQwen(dataUrl, key) {
+            const prompt = "Extract ALL text from this scanned document page. Output only the text, in reading order, keeping the original language, paragraphs, headings, lists and table rows (use | between table cells). Do not add any commentary.";
+            const call = async (model) => {
+                const data = await fetchWithRetry(API_ENDPOINT, {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${key}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        model,
+                        messages: [{ role: 'user', content: [
+                            { type: 'image_url', image_url: { url: dataUrl } },
+                            { type: 'text', text: prompt }
+                        ] }],
+                        temperature: 0
+                    })
+                }, 2);
+                return (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+            };
+            if (!ocrModelUnavailable) {
+                try { return await call(OCR_MODEL); }
+                catch (e) {
+                    // Model not enabled on this account → use the vision model.
+                    if (e && (e.status === 400 || e.status === 403 || e.status === 404)) ocrModelUnavailable = true;
+                    else throw e;
+                }
+            }
+            return await call(QWEN_VISION_MODEL);
+        }
+
+        let tesseractWorkerPromise = null;
+        function loadScript(src) {
+            return new Promise((resolve, reject) => {
+                const el = document.createElement('script');
+                el.src = src; el.async = true;
+                el.onload = resolve;
+                el.onerror = () => reject(new Error('Could not load ' + src));
+                document.head.appendChild(el);
+            });
+        }
+        async function ocrImageWithTesseract(dataUrl) {
+            if (!tesseractWorkerPromise) {
+                tesseractWorkerPromise = (async () => {
+                    if (typeof Tesseract === 'undefined') await loadScript(TESSERACT_CDN);
+                    return await Tesseract.createWorker('eng+fra+ara');
+                })();
+                tesseractWorkerPromise.catch(() => { tesseractWorkerPromise = null; });
+            }
+            const worker = await tesseractWorkerPromise;
+            const { data } = await worker.recognize(dataUrl);
+            return (data && data.text) || '';
+        }
+
+        // OCR a list of page numbers with limited parallelism. Returns a
+        // map pageNum -> text. Uses Qwen OCR when an API key is present,
+        // otherwise (or if the API fails) Tesseract.js in the browser.
+        async function ocrPdfPages(pdf, pageNums, onProgress) {
+            const key = getApiKey();
+            const results = {};
+            let done = 0;
+            let useTesseract = !key;
+            const queue = pageNums.slice();
+            async function workerLoop() {
+                while (queue.length) {
+                    const n = queue.shift();
+                    let text = '';
+                    try {
+                        const img = await renderPdfPageToJpeg(pdf, n, useTesseract ? 2000 : 1600);
+                        if (!useTesseract) {
+                            try { text = await ocrImageWithQwen(img, key); }
+                            catch (apiErr) {
+                                console.warn('[ocr] API OCR failed, switching to in-browser OCR', apiErr);
+                                useTesseract = true;
+                            }
+                        }
+                        if (useTesseract) text = await ocrImageWithTesseract(img);
+                    } catch (pageErr) {
+                        console.error('[ocr] page ' + n + ' failed', pageErr);
+                    }
+                    results[n] = (text || '').trim();
+                    done++;
+                    if (onProgress) onProgress(done, pageNums.length, useTesseract);
+                }
+            }
+            // Tesseract runs on one worker; API calls can go in parallel.
+            const lanes = useTesseract ? 1 : OCR_CONCURRENCY;
+            await Promise.all(Array.from({ length: Math.min(lanes, pageNums.length) }, workerLoop));
+            return results;
+        }
+
         pdfFileInput.addEventListener('change', async (e) => {
             const file = e.target.files[0];
             if (!file) return;
 
             pdfStatusBadge.classList.replace('hidden', 'flex');
-            pdfStatus.innerHTML = '<i class="fas fa-circle-notch fa-spin text-purple-400 mr-1"></i> Parsing system layers...';
+            pdfStatus.innerHTML = '<i class="fas fa-circle-notch fa-spin text-purple-400 mr-1"></i> Reading PDF...';
             uploadPdfBtn.disabled = true;
 
             try {
                 const arrayBuffer = await file.arrayBuffer();
                 const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-                let collectiveText = "";
+                const pageTexts = [];
+                const scannedPages = [];
 
                 for (let i = 1; i <= pdf.numPages; i++) {
                     const page = await pdf.getPage(i);
                     const textContext = await page.getTextContent();
-                    const pageStrings = textContext.items.map(item => item.str).join(" ");
-                    collectiveText += pageStrings + "\n";
+                    const pageStrings = textContext.items.map(item => item.str).join(" ").trim();
+                    pageTexts[i] = pageStrings;
+                    if (pageStrings.replace(/\s+/g, '').length < OCR_MIN_CHARS_PER_PAGE) scannedPages.push(i);
                 }
 
-                const cleanedText = collectiveText.trim();
+                let ocrNote = '';
+                if (scannedPages.length) {
+                    const toOcr = scannedPages.slice(0, OCR_MAX_PAGES);
+                    if (scannedPages.length > OCR_MAX_PAGES) {
+                        ocrNote = ` (OCR limited to the first ${OCR_MAX_PAGES} scanned pages)`;
+                    }
+                    pdfStatus.innerHTML = `<i class="fas fa-circle-notch fa-spin text-purple-400 mr-1"></i> Scanned PDF detected — OCR 0/${toOcr.length} pages...`;
+                    const ocr = await ocrPdfPages(pdf, toOcr, (done, total, local) => {
+                        pdfStatus.innerHTML = `<i class="fas fa-circle-notch fa-spin text-purple-400 mr-1"></i> OCR ${done}/${total} pages${local ? ' (in-browser)' : ''}...`;
+                    });
+                    for (const n of toOcr) {
+                        if (ocr[n] && ocr[n].length > (pageTexts[n] || '').length) pageTexts[n] = ocr[n];
+                    }
+                }
+
+                const cleanedText = pageTexts
+                    .map((t, i) => (t && t.trim()) ? `--- Page ${i} ---\n${t.trim()}` : '')
+                    .filter(Boolean)
+                    .join("\n\n");
+
                 if (cleanedText.length === 0) {
-                    alert("⚠️ WARNING: Scanned document layout detected (0 textual characters parsed).");
-                    pdfStatus.innerText = "Error: Text unreadable";
+                    alert("⚠️ No text could be read from this PDF, even with OCR. The scan may be too blurry, or the pages may contain only pictures.");
+                    clearPdfUIState();
                     return;
                 }
+                if (ocrNote) alert("This PDF has " + scannedPages.length + " scanned pages." + ocrNote + ".");
 
                 extractedPdfText = cleanedText;
-                setPdfInterfaceState(file.name);
+                setPdfInterfaceState(file.name + (scannedPages.length ? ` · OCR ${Math.min(scannedPages.length, OCR_MAX_PAGES)} page(s)` : ''));
 
                 if (currentSessionId) {
                     chatSessionsRegistry[currentSessionId].associatedPdfText = extractedPdfText;
                     chatSessionsRegistry[currentSessionId].associatedPdfTitle = file.name;
-                    localStorage.setItem('qwen_bot_sessions_vault', JSON.stringify(chatSessionsRegistry));
+                    saveSessionsToLocalStorage();
                 }
 
             } catch (err) {
                 console.error(err);
-                alert("Could not process PDF file.");
+                alert("Could not process PDF file: " + (err && err.message || err));
                 clearPdfUIState();
             } finally {
                 uploadPdfBtn.disabled = false;
@@ -2050,8 +2352,13 @@
                     "NO = the question is about general knowledge, coding, math, file analysis, explanations of stable concepts, or anything a well-trained model can answer from its training data alone.\n\n" +
                     "USER QUESTION:\n" + (userText || '').slice(0, 1500) + "\n\n" +
                     "ANSWER (YES or NO):";
+                // Hard time budget: the classifier must never be the slow
+                // part of a reply. If it hasn't answered quickly, skip it.
+                const ctrl = new AbortController();
+                const t = setTimeout(() => ctrl.abort(), CLASSIFIER_TIMEOUT_MS);
                 const res = await fetch(API_ENDPOINT, {
                     method: 'POST',
+                    signal: ctrl.signal,
                     headers: {
                         'Authorization': `Bearer ${key}`,
                         'Content-Type': 'application/json'
@@ -2060,9 +2367,12 @@
                         model: 'qwen3.5-flash',
                         messages: [{ role: 'user', content: classifierPrompt }],
                         temperature: 0,
-                        max_tokens: 1
+                        max_tokens: 2,
+                        // Qwen3.x models "think" before answering by default,
+                        // which made this 1-word classifier take seconds.
+                        enable_thinking: false
                     })
-                });
+                }).finally(() => clearTimeout(t));
                 if (!res.ok) throw new Error('classifier HTTP ' + res.status);
                 const data = await res.json();
                 const ans = ((data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '').trim().toUpperCase();
@@ -2083,7 +2393,7 @@
             // Mode "always" short-circuits to YES.
             if (searchMode === 'always') return { needs: true, source: 'mode', reason: 'mode=always' };
             // "auto" path. Vision models don't support enable_search, so NO.
-            const activeModel = pickModelForRequest(!!selectedImageBase64);
+            const activeModel = pickModelForRequest(lastTurnHasMedia(messages));
             if (!RESPONSES_CAPABLE_MODELS.has(activeModel)) {
                 return { needs: false, source: 'mode', reason: 'model-not-search-capable' };
             }
@@ -2119,6 +2429,10 @@
         // (qwen-vl-plus) regardless of the dropdown selection. The
         // vision model doesn't support enable_search, so search is
         // forced off for image turns even in "Always On" mode.
+        function lastTurnHasMedia(messages) {
+            const last = messages && messages.length ? messages[messages.length - 1] : null;
+            return !!(last && Array.isArray(last.content) && last.content.some(p => p && p.type === 'image_url'));
+        }
         function pickModelForRequest(hasImage) {
             if (hasImage) return QWEN_VISION_MODEL;
             return currentModel || QWEN_MODEL_DEFAULT;
@@ -2271,6 +2585,137 @@
                 }
                 return await r2.json();
             }
+        }
+
+        // ===========================================================
+        // STREAMING (Server-Sent Events)
+        // Shows the answer word-by-word as it is generated instead of
+        // waiting for the whole reply. Works for both endpoints:
+        //   - Chat Completions: data: {choices:[{delta:{content}}]}
+        //   - Responses API:    data: {type:'response.output_text.delta', delta}
+        //                       data: {type:'response.completed', response:{...}}
+        // Returns a response object in the SAME shape as the non-streamed
+        // endpoint, so the existing parsing code works unchanged.
+        // Throws err.beforeFirstToken=true if nothing arrived, so the
+        // caller can safely fall back to the non-streamed request.
+        // ===========================================================
+        async function streamCompletion(url, body, key, { isResponsesApi, timeoutMs, onText }) {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+            let text = '';
+            const annotations = [];
+            let completed = null;
+            let gotToken = false;
+            const fail = (e) => { if (!gotToken) e.beforeFirstToken = true; return e; };
+            try {
+                let res;
+                try {
+                    res = await fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${key}`,
+                            'Content-Type': 'application/json',
+                            'Accept': 'text/event-stream'
+                        },
+                        body: JSON.stringify({ ...body, stream: true }),
+                        signal: ctrl.signal
+                    });
+                } catch (netErr) { throw fail(netErr); }
+                if (!res.ok || !res.body) {
+                    let bodyText = '';
+                    try { bodyText = await res.text(); } catch (e) {}
+                    const friendly = translateAliyunError(res.status, res.statusText, bodyText);
+                    const err = new Error('HTTP ' + res.status + (friendly.summary ? ' — ' + friendly.summary : ''));
+                    err.status = res.status; err.aliyunError = friendly; err.body = bodyText;
+                    throw fail(err);
+                }
+                const reader = res.body.getReader();
+                const decoder = new TextDecoder();
+                let buf = '';
+                const handleEvent = (raw) => {
+                    const dataLines = raw.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).trim());
+                    if (!dataLines.length) return;
+                    const payload = dataLines.join('\n');
+                    if (!payload || payload === '[DONE]') return;
+                    let ev;
+                    try { ev = JSON.parse(payload); } catch (e) { return; }
+                    if (ev.error) {
+                        const err = new Error((ev.error.message || 'Stream error'));
+                        err.aliyunError = { code: ev.error.code, message: ev.error.message };
+                        throw err;
+                    }
+                    if (isResponsesApi) {
+                        if (ev.type === 'response.output_text.delta' && typeof ev.delta === 'string') {
+                            text += ev.delta; gotToken = true; onText && onText(text);
+                        } else if (ev.type === 'response.output_text.annotation.added' && ev.annotation) {
+                            annotations.push(ev.annotation);
+                        } else if (ev.type === 'response.completed' && ev.response) {
+                            completed = ev.response;
+                        } else if ((ev.type === 'response.failed' || ev.type === 'error') && (ev.response || ev.message)) {
+                            const e = (ev.response && ev.response.error) || ev;
+                            const err = new Error(e.message || 'Response failed');
+                            err.aliyunError = { code: e.code, message: e.message };
+                            throw err;
+                        }
+                    } else {
+                        const choice = ev.choices && ev.choices[0];
+                        const delta = choice && choice.delta && choice.delta.content;
+                        if (typeof delta === 'string' && delta) {
+                            text += delta; gotToken = true; onText && onText(text);
+                        }
+                    }
+                };
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    buf += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+                    let idx;
+                    while ((idx = buf.indexOf('\n\n')) !== -1) {
+                        const raw = buf.slice(0, idx);
+                        buf = buf.slice(idx + 2);
+                        handleEvent(raw);
+                    }
+                }
+                if (buf.trim()) handleEvent(buf);
+            } catch (e) {
+                if (e && e.name === 'AbortError') {
+                    const err = new Error('Request timed out after ' + Math.round(timeoutMs / 1000) + 's.');
+                    throw fail(err);
+                }
+                throw fail(e);
+            } finally {
+                clearTimeout(timer);
+            }
+            if (!gotToken && !(completed && (completed.output_text || (completed.output || []).length))) {
+                throw fail(new Error('Stream ended without any text'));
+            }
+            if (isResponsesApi) {
+                // Prefer the server's final object (it has everything);
+                // otherwise rebuild the same shape from what we streamed.
+                if (completed && Array.isArray(completed.output) && completed.output.length) return completed;
+                return { output: [{ type: 'message', content: [{ type: 'output_text', text, annotations }] }], output_text: text };
+            }
+            return { choices: [{ message: { content: text } }] };
+        }
+
+        // Throttled live render of a partially streamed answer.
+        function makeLiveRenderer(node, headerHtml) {
+            let pending = null, last = 0, timer = null;
+            const paint = () => {
+                timer = null; last = Date.now();
+                if (pending == null) return;
+                // Don't flash the internal image-generation protocol line.
+                if (/^\s*IMAGE_GEN\s*:/i.test(pending)) return;
+                node.innerHTML = DOMPurify.sanitize((headerHtml || '') + renderMarkdownToHtml(pending) + '<span class="inline-block w-2 h-4 align-middle bg-purple-400 animate-pulse ml-0.5"></span>');
+            };
+            const push = (txt) => {
+                pending = txt;
+                if (timer) return;
+                const wait = Math.max(0, 80 - (Date.now() - last));
+                timer = setTimeout(paint, wait);
+            };
+            push.stop = () => { if (timer) clearTimeout(timer); timer = null; pending = null; };
+            return push;
         }
 
         // ===========================================================
@@ -2568,6 +3013,23 @@
                 );
             }
 
+            // Capture media state BEFORE the composer is reset below.
+            const turnHasMedia = !!(selectedImageBase64 || selectedVideo);
+
+            if (selectedVideo) {
+                // Send sampled frames in order, each preceded by its
+                // timestamp, so the model can describe what happens when.
+                const v = selectedVideo;
+                const videoHeader = `${VIDEO_MARKER} ${v.name} — duration ${formatTimestamp(v.duration)}, ${v.frames.length} frames sampled evenly in chronological order. Treat the frames below as one continuous video (not separate photos). Describe the actions, events, people, objects, on-screen text and how the scene changes over time, citing timestamps like [01:23] where useful. Audio is not available.]\n\n[USER QUESTION / DIRECTION]:\n${processedPromptText || "Analyze this video: give a short summary, then a timeline of the key moments."}`;
+                contentPayload.push({ type: "text", text: videoHeader });
+                v.frames.forEach(f => {
+                    contentPayload.push({ type: "text", text: `[frame @ ${formatTimestamp(f.t)}]` });
+                    contentPayload.push({ type: "image_url", image_url: { url: f.dataUrl } });
+                });
+                processedPromptText = ''; // already included in the header
+                visualChatDisplayMessage = `<div class="flex items-center gap-2 mb-1.5 text-xs text-purple-400 font-semibold"><i class="fas fa-film"></i> Video attached: <span class="text-gray-300 font-mono">${v.name.replace(/[<>&"]/g, '')}</span> · ${formatTimestamp(v.duration)}</div>` + (messageInputText || `<span class="italic text-gray-400">Analyzing video...</span>`);
+            }
+
             if (selectedImageBase64) {
                 contentPayload.push({
                     "type": "image_url",
@@ -2581,7 +3043,7 @@
                 visualChatDisplayMessage = fileChip + (visualChatDisplayMessage || `<span class="italic text-gray-400">Reviewing attached source file...</span>`);
             }
 
-            if (processedPromptText || !selectedImageBase64) {
+            if (processedPromptText || !turnHasMedia) {
                 contentPayload.push({
                     "type": "text",
                     "text": processedPromptText || "Analyze the attached material."
@@ -2603,7 +3065,9 @@
             saveSessionsToLocalStorage();
 
             selectedImageBase64 = null;
+            selectedVideo = null;
             imageInput.value = '';
+            videoInput.value = '';
             imagePreview.classList.add('hidden');
             mediaPreviewContainer.classList.replace('flex', 'hidden');
 
@@ -2625,17 +3089,24 @@
                 hardDeadlineReject = () => reject(new Error('Hard deadline ' + (HARD_DEADLINE_MS/1000) + 's exceeded. Aborting to unblock the UI.'));
                 hardDeadlineHandle = setTimeout(hardDeadlineReject, HARD_DEADLINE_MS);
             });
+            hardDeadlinePromise.catch(() => {});
 
+            // Declared outside `try` so the `catch` block (search fallback)
+            // can read them. They used to be block-scoped inside `try`,
+            // which made every search error crash the error handler and
+            // left the spinner spinning.
+            let activePayloadPackage = [];
+            let useModel = pickModelForRequest(turnHasMedia);
+            let useResponsesApi = false;
             try {
-                let activePayloadPackage = [];
 
                 // ===== WEB SEARCH DECISION =============================
                 // Decide *before* the API call whether to fire a web
                 // search. The decision is layered (heuristic first,
                 // then a cheap classifier) so the user only pays for
                 // searches that genuinely need live data.
-                const hasImage = !!selectedImageBase64;
-                const useModel = pickModelForRequest(hasImage);
+                const hasImage = turnHasMedia;
+                useModel = pickModelForRequest(hasImage);
                 // We can't run decideWebSearch() yet because
                 // activePayloadPackage is empty (the system messages +
                 // chat history are pushed below). The classifier only
@@ -2653,7 +3124,13 @@
                 // model), we fall through to a plain Chat Completions call
                 // with no enable_search.
                 const willSearch = canSearch;
-                const useResponsesApi = canSearch;
+                useResponsesApi = canSearch;
+                // Follow-up questions about an earlier video/photo in this
+                // chat: the frames are still in the history, so keep using
+                // the vision model (text-only models reject image parts).
+                if (!useResponsesApi && chatHistory.some(m => Array.isArray(m.content) && m.content.some(p => p && p.type === 'image_url'))) {
+                    useModel = QWEN_VISION_MODEL;
+                }
 
                 // ===== Real-time data injection =================================
                 // The base model (qwen-vl-plus) has a stale knowledge cutoff
@@ -2816,10 +3293,15 @@
                         // lets the model read full pages. We enable both
                         // for best results. The Aliyun docs recommend this
                         // exact combo.
+                        // Speed: only `web_search`. The old `web_extractor`
+                        // tool downloaded and read full web pages one after
+                        // another, which was the main cause of 30-90s waits.
                         tools: [
-                            { type: 'web_search' },
-                            { type: 'web_extractor' }
-                        ]
+                            { type: 'web_search' }
+                        ],
+                        // Speed: skip the model's hidden "thinking" pass on
+                        // search turns. (Retried without it if rejected.)
+                        enable_thinking: false
                     };
                     // Note: we intentionally do NOT send `temperature`
                     // on the Responses path. Some Aliyun models accept
@@ -2838,41 +3320,57 @@
                     };
                 }
 
-                // Fetch with CORS fallback + hard timeout. The Responses
-                // API path needs a long timeout because web_search +
-                // web_extractor can chain several requests server-side.
-                // 90s is enough for almost every prompt and short
-                // enough that a hung connection doesn't pin the UI.
-                const responseTimeoutMs = useResponsesApi ? 90000 : 60000;
+                // ===== Send the request =====
+                // 1) Try streaming first so the answer appears as it is
+                //    written (first words usually within 1-3s).
+                // 2) If streaming isn't possible (CORS, old browser,
+                //    endpoint refuses `stream`), use the normal request
+                //    with the CORS fallback — same as before.
+                // Web-search turns get a short timeout and NO second long
+                // retry: on failure we answer without search instead.
+                const responseTimeoutMs = useResponsesApi ? SEARCH_TIMEOUT_MS : 60000;
+                const searchHeaderHtml = willSearch
+                    ? '<div class="flex items-center gap-1.5 mb-2 text-[10px] uppercase tracking-wider font-semibold text-sky-400"><i class="fas fa-globe-americas"></i> Searching the web…</div>'
+                    : '';
+                const liveRender = makeLiveRenderer(aiNode, searchHeaderHtml);
+                const doNonStream = (body) => fetchWithCorsFallback(requestUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${keyForRequest}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(body),
+                    timeoutMs: responseTimeoutMs
+                });
+                const sendOnce = async (body) => {
+                    try {
+                        return await streamCompletion(requestUrl, body, keyForRequest, {
+                            isResponsesApi: useResponsesApi,
+                            timeoutMs: responseTimeoutMs,
+                            onText: liveRender
+                        });
+                    } catch (streamErr) {
+                        if (!streamErr || !streamErr.beforeFirstToken) throw streamErr;
+                        // A real API error (bad key, no credit, bad param)
+                        // would fail the same way without streaming.
+                        if (streamErr.status && streamErr.status !== 400) throw streamErr;
+                        if (/timed out/i.test(String(streamErr.message))) throw streamErr;
+                        console.warn('[chat] streaming unavailable, using normal request', streamErr);
+                        return await doNonStream(body);
+                    }
+                };
                 let serverResponseData;
                 try {
-                    serverResponseData = await fetchWithCorsFallback(requestUrl, {
-                        method: 'POST',
-                        headers: {
-                            'Authorization': `Bearer ${keyForRequest}`,
-                            'Content-Type': 'application/json'
-                        },
-                        body: JSON.stringify(requestBody),
-                        timeoutMs: responseTimeoutMs
-                    });
+                    serverResponseData = await sendOnce(requestBody);
                 } catch (firstErr) {
-                    // For the chat-completions path, try fetchWithRetry
-                    // once more (it has its own 1s/2s backoff loop). For
-                    // the Responses-API path, retry once through the
-                    // proxy with a longer timeout in case the direct
-                    // request was just being throttled.
-                    console.warn('[chat] primary call failed, retrying', firstErr);
-                    if (useResponsesApi) {
-                        serverResponseData = await fetchWithCorsFallback(requestUrl, {
-                            method: 'POST',
-                            headers: {
-                                'Authorization': `Bearer ${keyForRequest}`,
-                                'Content-Type': 'application/json'
-                            },
-                            body: JSON.stringify(requestBody),
-                            timeoutMs: 120000
-                        });
-                    } else {
+                    // The endpoint may not know `enable_thinking`: retry once without it.
+                    if (firstErr && firstErr.status === 400 && 'enable_thinking' in requestBody) {
+                        console.warn('[chat] retrying without enable_thinking', firstErr);
+                        delete requestBody.enable_thinking;
+                        serverResponseData = await sendOnce(requestBody);
+                    } else if (!useResponsesApi && !firstErr.status) {
+                        // Plain chat: one more try with backoff (old behavior).
+                        console.warn('[chat] primary call failed, retrying', firstErr);
                         serverResponseData = await fetchWithRetry(requestUrl, {
                             method: 'POST',
                             headers: {
@@ -2881,7 +3379,11 @@
                             },
                             body: JSON.stringify(requestBody)
                         });
+                    } else {
+                        throw firstErr;
                     }
+                } finally {
+                    liveRender.stop();
                 }
 
                 // If the call actually triggered a search, bump the counter.
@@ -3061,9 +3563,12 @@
                 // the user at least gets an answer when their account
                 // doesn't support the Responses API yet, instead of a
                 // hard error every time.
-                if (useResponsesApi && err && (err.status === 404 || err.status === 400 || (err.aliyunError && /Response|web_search|tool|InvalidParameter|Model/i.test(err.aliyunError.code || '')))) {
+                const searchTimedOut = useResponsesApi && err && /timed out|client-timeout|abort/i.test(String(err.message || ''));
+                if (useResponsesApi && err && (searchTimedOut || err.status === 404 || err.status === 400 || (err.aliyunError && /Response|web_search|tool|InvalidParameter|Model/i.test(err.aliyunError.code || '')))) {
                     try {
-                        aiNode.innerHTML = '<i class="fas fa-circle-notch fa-spin text-purple-400"></i> Responses API not available for this account, falling back…';
+                        aiNode.innerHTML = searchTimedOut
+                            ? '<i class="fas fa-circle-notch fa-spin text-purple-400"></i> Web search is slow right now — answering without it…'
+                            : '<i class="fas fa-circle-notch fa-spin text-purple-400"></i> Responses API not available for this account, falling back…';
                         const fallback = await fetchWithRetry(API_ENDPOINT, {
                             method: 'POST',
                             headers: {
@@ -3078,7 +3583,7 @@
                         });
                         const fallbackText = (fallback.choices && fallback.choices[0] && fallback.choices[0].message && fallback.choices[0].message.content) || '';
                         aiNode.innerHTML = DOMPurify.sanitize(
-                            '<div class="flex items-center gap-1.5 mb-2 text-[10px] uppercase tracking-wider font-semibold text-amber-400"><i class="fas fa-exclamation-circle"></i> Web search unavailable for this account, answered without it</div>' +
+                            '<div class="flex items-center gap-1.5 mb-2 text-[10px] uppercase tracking-wider font-semibold text-amber-400"><i class="fas fa-exclamation-circle"></i> ' + (searchTimedOut ? 'Web search timed out, answered without it' : 'Web search unavailable for this account, answered without it') + '</div>' +
                             renderMarkdownToHtml(fallbackText)
                         );
                         if (typeof Prism !== 'undefined') Prism.highlightAllUnder(aiNode);
