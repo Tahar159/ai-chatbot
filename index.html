@@ -690,6 +690,16 @@
         // Older `qwen-plus` is kept as a valid choice in the dropdown.
         const QWEN_MODEL_DEFAULT = "qwen3.5-plus";
         const QWEN_VISION_MODEL = "qwen-vl-plus";
+        // Not every Aliyun account/region serves every vision model (some
+        // return 404 for qwen-vl-plus). For photo/video turns we try these
+        // in order and remember the first one that works on this account.
+        // qwen3.5 models are natively multimodal (text + images + video).
+        const VISION_MODEL_CANDIDATES = [
+            "qwen3.5-plus", "qwen3.5-flash", "qwen3-vl-plus", "qwen3-vl-flash",
+            "qwen-vl-max", "qwen-vl-plus"
+        ];
+        const NATIVE_MULTIMODAL_RX = /^qwen3\.[5-9]-/;
+        const VISION_MODEL_STORAGE_KEY = "tahar_working_vision_model";
         // Models that work with the Responses API + web_search tool.
         // Per https://help.aliyun.com/document_detail/3016539.html the
         // Responses API supports the same web-search-capable models that
@@ -1566,7 +1576,12 @@
                     else throw e;
                 }
             }
-            return await call(QWEN_VISION_MODEL);
+            let lastErr = null;
+            for (const m of visionModelCandidates()) {
+                try { const t = await call(m); rememberVisionModel(m); return t; }
+                catch (e) { lastErr = e; if (!isModelUnavailableError(e)) throw e; forgetVisionModel(m); }
+            }
+            throw lastErr;
         }
 
         let tesseractWorkerPromise = null;
@@ -2433,8 +2448,38 @@
             const last = messages && messages.length ? messages[messages.length - 1] : null;
             return !!(last && Array.isArray(last.content) && last.content.some(p => p && p.type === 'image_url'));
         }
+        // Ordered list of models to try for a photo/video turn: the one
+        // that worked last time first, then the user's selected model if
+        // it can see images, then the rest of the candidates.
+        function visionModelCandidates() {
+            let remembered = '';
+            try { remembered = localStorage.getItem(VISION_MODEL_STORAGE_KEY) || ''; } catch (e) {}
+            const list = [];
+            if (remembered) list.push(remembered);
+            if (currentModel && NATIVE_MULTIMODAL_RX.test(currentModel)) list.push(currentModel);
+            list.push(...VISION_MODEL_CANDIDATES);
+            return [...new Set(list)];
+        }
+        function rememberVisionModel(m) {
+            try { localStorage.setItem(VISION_MODEL_STORAGE_KEY, m); } catch (e) {}
+        }
+        function forgetVisionModel(m) {
+            try { if (localStorage.getItem(VISION_MODEL_STORAGE_KEY) === m) localStorage.removeItem(VISION_MODEL_STORAGE_KEY); } catch (e) {}
+        }
+        // True when an error means "this model can't be used here" (not
+        // found, not enabled, or doesn't accept images) — i.e. trying
+        // another model could succeed.
+        function isModelUnavailableError(err) {
+            if (!err) return false;
+            const blob = [err.message, err.body, err.aliyunError && err.aliyunError.code, err.aliyunError && err.aliyunError.message].join(' ');
+            if (err.status === 404) return true;
+            if (err.status === 403 && /model|access|denied|permission|not.?open|unpurchased/i.test(blob)) return true;
+            if (err.status === 400 && /model|image|vision|multimodal|modal|not.?support|unsupported/i.test(blob)) return true;
+            return /ModelNotFound|Model\.?NotFound|model.*(not exist|not found|not support)/i.test(blob);
+        }
+
         function pickModelForRequest(hasImage) {
-            if (hasImage) return QWEN_VISION_MODEL;
+            if (hasImage) return visionModelCandidates()[0];
             return currentModel || QWEN_MODEL_DEFAULT;
         }
 
@@ -3098,6 +3143,7 @@
             let activePayloadPackage = [];
             let useModel = pickModelForRequest(turnHasMedia);
             let useResponsesApi = false;
+            let isVisionTurn = turnHasMedia;
             try {
 
                 // ===== WEB SEARCH DECISION =============================
@@ -3129,7 +3175,8 @@
                 // chat: the frames are still in the history, so keep using
                 // the vision model (text-only models reject image parts).
                 if (!useResponsesApi && chatHistory.some(m => Array.isArray(m.content) && m.content.some(p => p && p.type === 'image_url'))) {
-                    useModel = QWEN_VISION_MODEL;
+                    useModel = pickModelForRequest(true);
+                    isVisionTurn = true;
                 }
 
                 // ===== Real-time data injection =================================
@@ -3359,9 +3406,32 @@
                         return await doNonStream(body);
                     }
                 };
+                // Photo/video turn: if this account can't use the vision
+                // model, automatically try the next one instead of failing.
+                const sendVision = async (body) => {
+                    const candidates = visionModelCandidates();
+                    let lastErr = null;
+                    for (const m of candidates) {
+                        body.model = m;
+                        try {
+                            const data = await sendOnce(body);
+                            rememberVisionModel(m);
+                            useModel = m;
+                            return data;
+                        } catch (e) {
+                            lastErr = e;
+                            if (!isModelUnavailableError(e)) throw e;
+                            console.warn('[vision] ' + m + ' unavailable on this account, trying next', e);
+                            forgetVisionModel(m);
+                            aiNode.innerHTML = '<i class="fas fa-circle-notch fa-spin text-purple-400"></i> Finding a vision model your account can use…';
+                        }
+                    }
+                    if (lastErr) lastErr.triedVisionModels = candidates;
+                    throw lastErr;
+                };
                 let serverResponseData;
                 try {
-                    serverResponseData = await sendOnce(requestBody);
+                    serverResponseData = (isVisionTurn && !useResponsesApi) ? await sendVision(requestBody) : await sendOnce(requestBody);
                 } catch (firstErr) {
                     // The endpoint may not know `enable_thinking`: retry once without it.
                     if (firstErr && firstErr.status === 400 && 'enable_thinking' in requestBody) {
@@ -3624,6 +3694,11 @@
                     html = '<span class="text-red-400"><i class="fas fa-coins mr-2"></i><b>Out of credit.</b> Your Aliyun DashScope account has no remaining quota or has not been recharged.' +
                            '<br><span class="text-amber-300">Recharge here:</span> <a href="https://dashscope.console.aliyun.com/" target="_blank" rel="noopener" class="text-purple-400 hover:text-purple-300 underline">dashscope.console.aliyun.com</a>' +
                            (code ? '<br><span class="text-[10px] text-gray-400">Error code: ' + String(code) + (message ? ' — ' + String(message) : '') + '</span>' : '') +
+                           '</span>';
+                } else if (err && err.triedVisionModels) {
+                    html = '<span class="text-red-400"><i class="fas fa-eye-slash mr-2"></i><b>No vision model is available on your Aliyun account.</b> Photos and videos need a model that can see images. Tried: ' + err.triedVisionModels.join(', ') + '.' +
+                           '<br><span class="text-amber-300">Fix:</span> in the <a href="https://bailian.console.aliyun.com/" target="_blank" rel="noopener" class="text-purple-400 underline">Aliyun Model Studio console</a>, open the model list and activate <b>qwen3.5-plus</b> or <b>qwen-vl-max</b>, then try again.' +
+                           (message ? '<br><span class="text-[10px] text-gray-400">' + String(message).replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])) + '</span>' : '') +
                            '</span>';
                 } else if (isModel) {
                     html = '<span class="text-red-400"><i class="fas fa-microchip mr-2"></i><b>Model not available.</b> ' + (hint || 'The Responses API or this model may not be enabled on your account.') +
