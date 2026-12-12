@@ -2210,7 +2210,13 @@
             // Try to extract the Aliyun-shaped JSON error.
             let parsed = null;
             try { parsed = bodyText ? JSON.parse(bodyText) : null; } catch (e) {}
-            const errObj = parsed && (parsed.error || parsed.message && typeof parsed.message === 'object' ? parsed.message : null);
+            // (Operator-precedence fix: this used to evaluate to null for the
+            // standard `{ error: { code, message } }` shape, hiding the reason.)
+            const errObj = parsed && (
+                (parsed.error && typeof parsed.error === 'object') ? parsed.error :
+                (parsed.message && typeof parsed.message === 'object') ? parsed.message :
+                (parsed.code ? parsed : null)
+            );
             const code = errObj && (errObj.code || errObj.errorCode);
             const msg = errObj && (errObj.message || errObj.errorMessage) || (parsed && parsed.message && typeof parsed.message === 'string' ? parsed.message : null);
             const type = errObj && errObj.type;
@@ -2218,6 +2224,9 @@
             // Map common Aliyun error codes to plain-English explanations.
             // (Source: Aliyun Model Studio error codes documentation.)
             const codeHints = {
+                'Arrearage':                 'Your Aliyun account has an overdue bill or no balance, so Aliyun is refusing all requests. Top up / pay the bill in the Aliyun console, then try again.',
+                'DataInspectionFailed':      'Aliyun\'s content safety filter blocked the request or response. Try rephrasing, or a different photo/video.',
+                'data_inspection_failed':    'Aliyun\'s content safety filter blocked the request or response. Try rephrasing, or a different photo/video.',
                 'InvalidParameter':          'The request had a parameter the API rejected (model name, region, or tool format).',
                 'InvalidParameter.Model.NotFound': 'The model name is not valid for your account or region. Try qwen-plus or qwen3.5-flash.',
                 'InvalidApiKey':             'The API key is invalid or has been revoked.',
@@ -2229,7 +2238,6 @@
                 'InsufficientFunds':         'Your Aliyun account is out of credit. Recharge in the Aliyun console.',
                 'BillingForbidden':          'Billing is disabled on this account. Enable auto-billing in the Aliyun console.',
                 'ModelNotFound':             'This model is not enabled on your account. Pick a different one from the header dropdown.',
-                'DataInspectionFailed':      'Aliyun\'s content safety filter blocked the request or response.',
                 'NetworkError':              'The browser could not reach the API (CORS or connectivity).',
                 '404':                       'Endpoint not found. The Responses API may not be enabled for your account — try switching the model to qwen-plus or qwen3.5-flash.',
                 '400':                       'Bad request. The API rejected the request shape.'
@@ -2565,6 +2573,7 @@
                     const err = new Error(`HTTP ${r.status}` + (t ? ' — ' + t.slice(0, 200) : ''));
                     err.status = r.status;
                     err.body = t;
+                    err.aliyunError = translateAliyunError(r.status, r.statusText, t);
                     throw err;
                 }
                 return await r.json();
@@ -3684,7 +3693,7 @@
                 const isAuth = err && (err.status === 401 || err.status === 403) ||
                                /401|403|InvalidApiKey|InvalidAccessKeyId/i.test(String(code || '') + ' ' + String(err && err.message || ''));
                 const isBilling = err && err.status === 402 ||
-                                  /InsufficientBalance|InsufficientFunds|QuotaExceeded|BillingForbidden/i.test(String(code || '') + ' ' + String(err && err.message || ''));
+                                  /Arrearage|InsufficientBalance|InsufficientFunds|QuotaExceeded|BillingForbidden|good standing/i.test(String(code || '') + ' ' + String(err && err.message || '') + ' ' + String(message || ''));
                 const isModel = err && err.status === 404 ||
                                 /ModelNotFound|InvalidParameter\.Model/i.test(String(code || ''));
                 let html;
@@ -3735,6 +3744,7 @@
                            (hint || 'The Aliyun API returned an error.') +
                            (message ? '<br><span class="text-[10px] text-gray-400">' + String(message).replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])) + '</span>' : '') +
                            (err && err.status ? '<br><span class="text-[10px] text-gray-500">HTTP ' + err.status + (code ? ' · ' + code : '') + '</span>' : '') +
+                           (!message && err && err.body ? '<br><span class="text-[10px] text-gray-500 break-all">' + String(err.body).slice(0, 400).replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])) + '</span>' : '') +
                            '</span>';
                 }
                 aiNode.innerHTML = html;
