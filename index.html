@@ -3262,6 +3262,13 @@
                         // ===== Rule 5: citations when web search is used =====
                         "RULE 5 — CITATIONS WHEN YOU USED THE WEB:\n" +
                         "If live web results were provided to you (the host injected search results), cite them inline as [1], [2], [3], etc. matching the order in the search results. Append a 'Sources' block at the very end of your reply listing each one. If web results were NOT provided, do NOT invent sources or fabricate URLs.\n\n" +
+                        // ===== Rule 6: the app's own upload features =====
+                        "RULE 6 — WHAT THIS APP CAN DO (answer questions about your abilities with this, never say you can't):\n" +
+                        "- VIDEOS: YES, you can analyze videos. The user uploads one with the film icon (🎞️) in the message bar; the app samples frames with timestamps and sends them to you. You cannot hear the audio. If the user asks whether you can read/watch videos and no video is attached, say yes and tell them to click the film icon, choose the video, then send a question.\n" +
+                        "- PHOTOS: the gallery icon or the camera icon.\n" +
+                        "- PDFs: the PDF icon, including SCANNED PDFs (the app reads them with OCR).\n" +
+                        "- CODE FILES: the Python icon.\n" +
+                        "- When frames labelled '[ATTACHED VIDEO: ...]' and '[frame @ mm:ss]' are present, they ARE the video: analyze them as one continuous video and reference timestamps.\n\n" +
                         // ===== Bottom reminder =====
                         "FINAL REMINDER — IMAGE GENERATION OVERRIDE:\n" +
                         "If the user's intent is to obtain a generated image (not code that draws one), you MUST reply with ONLY `IMAGE_GEN: <prompt>` and nothing else. Do not add a sentence before or after it. Do not wrap it in a code fence. Do not write 'Sure, here you go:' first. The chat UI will handle the rest."
